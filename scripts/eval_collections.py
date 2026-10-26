@@ -451,8 +451,15 @@ async def main() -> None:
     parser.add_argument("--tune", action="store_true",
                         help="score study-group caps 2-4 x thresholds 0.55/0.60 against --compare")
     args = parser.parse_args()
-    # Every OpenAI call below goes in the app's AI budget log, as eval spend.
-    costs.configure(get_session_factory())
+    # Every OpenAI call below goes in the app's AI budget log, as eval spend
+    # (once the app has created ai_cost_logs; until then it's only in the output).
+    from sqlalchemy import inspect
+
+    session_factory = get_session_factory()
+    if session_factory is not None and inspect(session_factory.kw["bind"]).has_table("ai_cost_logs"):
+        costs.configure(session_factory)
+    else:
+        print("ai_cost_logs doesn't exist yet: eval spend is kept in the output file only")
     costs.set_spending("eval")
 
     items = json.loads(QUESTIONS.read_text(encoding="utf-8"))
