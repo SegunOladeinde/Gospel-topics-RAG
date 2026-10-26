@@ -102,7 +102,7 @@ class Capturing:
         return self.last
 
 
-async def answer(item: dict, retriever: Capturing, chat) -> dict:
+async def answer(item: dict, retriever: Capturing, chat, claim_model=None) -> dict:
     backend._INTENT_CACHE.clear()
     retriever.last = []
     history = [Message(**m) for m in item.get("history", [])]
@@ -116,8 +116,8 @@ async def answer(item: dict, retriever: Capturing, chat) -> dict:
         text = raw = (await chat.ainvoke(prepared.llm_messages)).content
         finalize = getattr(backend, "finalize_answer", None)  # absent before the answer-accuracy change
         if finalize:
-            final = finalize(raw, prepared, chat) if inspect.signature(finalize).parameters.get("chat_model") \
-                else finalize(raw, prepared)
+            params = inspect.signature(finalize).parameters
+            final = finalize(raw, prepared, claim_model or chat) if len(params) > 2 else finalize(raw, prepared)
             if inspect.isawaitable(final):
                 final = await final
             text, shown = final.answer, final.sources
@@ -211,11 +211,12 @@ def accuracy_report(before: dict, after: dict, items: list[dict]) -> dict:
     return summary
 
 
-# The app's claim checker runs gpt-4o-mini; faithfulness is judged by a
-# different, larger model with the same labels, so the checker doesn't mark
-# its own work. Eval only: the app never calls it.
+# Faithfulness is judged with the same labels as the app's claim check
+# (claims.check_claims). gpt-4o, as for the earlier runs; --judge-model sets
+# another, e.g. to cross-check now that the app's checker is gpt-4o too.
+# Eval only: the app never calls the judge.
 JUDGE_MODEL = "gpt-4o"
-MINI_USD_PER_MILLION = (0.15, 0.60)  # gpt-4o-mini input, output
+USD_PER_MILLION = {"gpt-4o-mini": (0.15, 0.60), "gpt-4o": (2.50, 10.00)}  # input, output
 
 
 # The app's claim-check timeout is for gpt-4o-mini inline; the larger judge,
@@ -250,8 +251,8 @@ async def faithfulness(answers: dict, judge) -> dict:
     return {qid: r for qid, r in results if r is not None}
 
 
-async def grounding_report(before: dict, after: dict, items: list[dict]) -> dict:
-    judge = ChatOpenAI(model=JUDGE_MODEL, temperature=0)
+async def grounding_report(before: dict, after: dict, items: list[dict], judge_model: str = JUDGE_MODEL) -> dict:
+    judge = ChatOpenAI(model=judge_model, temperature=0)
     fb, fa = await faithfulness(before, judge), await faithfulness(after, judge)
 
     def pooled(rows):
@@ -279,10 +280,11 @@ async def grounding_report(before: dict, after: dict, items: list[dict]) -> dict
     over = [q for q in answerable if is_decline(after[q]["answer"])]
     checks = [a["claim_check"] for a in after.values() if a.get("claim_check") and a["claim_check"]["checked"]]
     seconds = sorted(c["seconds"] for c in checks)
-    cost = [(c["input_tokens"] * MINI_USD_PER_MILLION[0] + c["output_tokens"] * MINI_USD_PER_MILLION[1]) / 1e6
-            for c in checks]
+    claim_model = backend.claim_check_model()
+    price = USD_PER_MILLION.get(claim_model, (0.0, 0.0))
+    cost = [(c["input_tokens"] * price[0] + c["output_tokens"] * price[1]) / 1e6 for c in checks]
     summary = {
-        "faithfulness": {"before": pooled(fb), "after": pooled(fa), "judge": JUDGE_MODEL,
+        "faithfulness": {"before": pooled(fb), "after": pooled(fa), "judge": judge_model,
                          "per_question": {"before": fb, "after": fa}},
         "declines": {"before": f"{sum(d['declined_before'] for d in declines.values())}/{len(declines)}",
                      "after": f"{sum(d['declined_after'] for d in declines.values())}/{len(declines)}",
@@ -290,6 +292,7 @@ async def grounding_report(before: dict, after: dict, items: list[dict]) -> dict
         "answerable_questions_declined_after": over,
         "verified_after": f"{sum(1 for q in answerable if after[q].get('verified'))}/{len(answerable)}",
         "claim_check": {
+            "model": claim_model,
             "answers_checked": len(checks),
             "seconds_median": round(seconds[len(seconds) // 2], 2) if seconds else None,
             "seconds_p90": round(seconds[int(len(seconds) * 0.9)], 2) if seconds else None,
@@ -306,8 +309,9 @@ async def grounding_report(before: dict, after: dict, items: list[dict]) -> dict
 def export_human_review(path: Path, answers: dict, items: list[dict], count: int = 20) -> None:
     """A markdown file of answers and their sources, to check by hand."""
     order = [i for i in items if i["kind"] != "chitchat"]
-    # Every new and decline question, then existing ones, up to `count`.
-    picked = ([i for i in order if i.get("since") or i.get("expect")] + [i for i in order if not i.get("since")])
+    # Questions with things not to mix up, every new and decline question, then existing ones, up to `count`.
+    picked = ([i for i in order if i.get("must_not_mix")] + [i for i in order if i.get("since") or i.get("expect")]
+              + [i for i in order if not i.get("since")])
     picked = list({i["id"]: i for i in picked}.values())[:count]
     lines = ["# Answers to check by hand", "",
              "For each: is every statement supported by the sources listed? Are the sources the right ones?", ""]
@@ -316,6 +320,8 @@ def export_human_review(path: Path, answers: dict, items: list[dict], count: int
         lines += [f"## {n}. {item['question']}", ""]
         if item.get("history"):
             lines += ["_Earlier in the chat:_ " + " / ".join(m["content"] for m in item["history"]), ""]
+        if item.get("must_not_mix"):
+            lines += [f"_Must not mix up:_ {item['must_not_mix']}", ""]
         lines += [a["answer"], "", f"**Verified against sources:** {'yes' if a.get('verified') else 'no'}", ""]
         lines += ["**Sources shown:**"] + [f"- {label}" for label in a.get("shown_labels", [])] + [""] \
             if a.get("shown_labels") else ["**Sources shown:** none", ""]
@@ -324,7 +330,8 @@ def export_human_review(path: Path, answers: dict, items: list[dict], count: int
             lines += ["**Changed by the checks:**"]
             lines += [f"- {c.get('sentence', c.get('original'))!r} -> {c.get('replacement') or '(removed)'!r}"
                       for c in changes] + [""]
-        lines += ["**Your verdict:** ☐ all supported ☐ something unsupported ☐ wrong sources", ""]
+        verdicts = "☐ all supported ☐ something unsupported ☐ wrong sources"
+        lines += [f"**Your verdict:** {verdicts}" + (" ☐ mixes things up" if item.get("must_not_mix") else ""), ""]
     path.write_text("\n".join(lines), encoding="utf-8")
     print(f"wrote {path}")
 
@@ -393,6 +400,7 @@ async def main() -> None:
     parser.add_argument("--compare", type=Path, help="an earlier run to compare retrieval with")
     parser.add_argument("--faithfulness-compare", type=Path,
                         help="an earlier --answers run: judge claims, declines, claim-check cost (and accuracy)")
+    parser.add_argument("--judge-model", default=JUDGE_MODEL, help=f"faithfulness judge (default {JUDGE_MODEL})")
     parser.add_argument("--human-review", type=Path, help="write 20 answers and their sources to this markdown file")
     parser.add_argument("--accuracy-compare", type=Path,
                         help="an earlier --answers run: compare shown-source relevance and verified references")
@@ -435,10 +443,11 @@ async def main() -> None:
 
     if args.answers:
         chat = ChatOpenAI(model=CHAT_MODEL, temperature=0)
+        claim_model = ChatOpenAI(model=backend.claim_check_model(), temperature=0)  # as the app checks claims
         live = Capturing(retriever)
         result["answers"] = {}
         for item in items:
-            result["answers"][item["id"]] = await answer(item, live, chat)
+            result["answers"][item["id"]] = await answer(item, live, chat, claim_model)
             a = result["answers"][item["id"]]
             print(f"  answered {item['id']:<36} cites expected: {a.get('cites_expected', '-')!s:<5} "
                   f"cites a manual ref: {a['cites_manual_ref']!s}", flush=True)
@@ -446,7 +455,7 @@ async def main() -> None:
     if args.faithfulness_compare and "answers" in result:
         earlier = json.loads(args.faithfulness_compare.read_text(encoding="utf-8"))["answers"]
         result["accuracy"] = accuracy_report(earlier, result["answers"], items)
-        result["grounding"] = await grounding_report(earlier, result["answers"], items)
+        result["grounding"] = await grounding_report(earlier, result["answers"], items, args.judge_model)
     if args.human_review and "answers" in result:
         export_human_review(args.human_review, result["answers"], items)
 
