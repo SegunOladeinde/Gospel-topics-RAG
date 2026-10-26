@@ -162,3 +162,45 @@ def test_verified_is_saved_and_returned_with_the_chat(tmp_path):
         db.commit()
         messages = get_conversation(db, "u1", conversation_id).messages
     assert [(m.role, m.verified) for m in messages] == [("user", False), ("assistant", True)]
+
+
+def test_claim_check_model_defaults_to_gpt_4o_and_can_be_set(monkeypatch):
+    monkeypatch.delenv("CLAIM_CHECK_MODEL", raising=False)
+    assert backend.claim_check_model() == "gpt-4o"
+    monkeypatch.setenv("CLAIM_CHECK_MODEL", " gpt-4o-mini ")
+    assert backend.claim_check_model() == "gpt-4o-mini"
+    monkeypatch.setenv("CLAIM_CHECK_MODEL", "")
+    assert backend.claim_check_model() == "gpt-4o"
+
+
+def test_query_checks_claims_with_the_claim_model_not_the_chat_model(monkeypatch):
+    from unittest.mock import AsyncMock, MagicMock, patch
+
+    from fastapi.testclient import TestClient
+    from langchain_core.messages import AIMessage
+
+    monkeypatch.setenv("APP_API_KEY", "test-key")
+    doc = Document(page_content=PASSAGES[0], metadata={"source": "church_history_topics", "topic": "emma-hale-smith"})
+    chat = MagicMock()
+    chat.ainvoke = AsyncMock(return_value=AIMessage(content="Emma married Joseph Smith in 1827.\nUSED: [1]"))
+    checker = FakeChecker(verdicts((1, "S", "")))
+    with TestClient(backend.app) as client, \
+         patch.object(backend, "route_question",
+                      new=AsyncMock(return_value=backend.RouteDecision("RAG_NEW_TOPIC", "Who was Emma?"))), \
+         patch.object(backend.app.state, "retriever") as retriever, \
+         patch.object(backend.app.state, "chat_model", chat), \
+         patch.object(backend.app.state, "claim_model", checker):
+        retriever.ainvoke = AsyncMock(return_value=[doc])
+        r = client.post("/api/v1/query", json={"messages": [{"role": "user", "content": "Who was Emma?"}]},
+                        headers={"X-API-Key": "test-key"})
+    assert r.status_code == 200 and r.json()["verified"] is True
+    assert len(checker.calls) == 1
+    chat.with_structured_output.assert_not_called()
+
+
+@pytest.mark.anyio
+async def test_the_checker_is_told_a_link_must_come_from_one_passage():
+    checker = FakeChecker(verdicts((1, "S", "")))
+    await check_claims("Emma married Joseph Smith in 1827.", PASSAGES, checker)
+    system = checker.calls[0][0][1]
+    assert "must be stated in ONE passage" in system and "dropping the link" in system
