@@ -200,7 +200,9 @@ Environment variables (Render dashboard → Environment; never commit values):
 | `BM25_INDEX_SHA256` | recommended | SHA-256 of `data/index/bm25.pkl`; startup refuses to load a file that doesn't match |
 | `RATE_LIMIT_FAIL_CLOSED` | no | `true` returns 503 when the rate-limit database is down; default `false` answers anyway |
 | `RETRIEVER_BACKEND` | no | `faiss` (default, index files in memory), `pgvector` or `pgvector_bm25` (Supabase; need `DATABASE_URL` and an ingested store). Production runs `pgvector_bm25` |
-| `CLAIM_CHECK_MODEL` | no | the model that checks each answer's claims against its sources (default `gpt-4o`) |
+| `CLAIM_CHECK_MODEL` | no | the model that checks each answer's claims against its sources (default `gpt-4o-mini`) |
+| `MONTHLY_AI_BUDGET_USD` | no | the app's own OpenAI budget for a calendar month (UTC), evals and ingestion included (default `3.00`); once reached, questions get a passage search instead of an AI answer |
+| `DAILY_AI_BUDGET_USD` | no | the same for one UTC day, answers and searches only (default `0.10`). `GET /admin/usage` (admins) shows the spend |
 | `BM25_REFRESH_SECONDS` | no | `pgvector_bm25` only: how often to check the store for changes and rebuild the keyword index (default `600`; `0` = only on `POST /admin/reindex`) |
 
 To get the value for `BM25_INDEX_SHA256` (update it whenever you rebuild the index):

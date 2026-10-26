@@ -34,3 +34,8 @@ services:
         sync: false
       - key: RATE_LIMIT_FAIL_CLOSED
         sync: false
+      # The app's own OpenAI budget (src/backend/budget.py); the defaults apply when unset.
+      - key: MONTHLY_AI_BUDGET_USD
+        value: "3.00"
+      - key: DAILY_AI_BUDGET_USD
+        value: "0.10"

@@ -1,7 +1,8 @@
 "use client";
-import { ShieldCheck } from "lucide-react";
+import { Info, Search, ShieldCheck } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import type { Message, SourceLink } from "../types";
+import { NOT_VERIFIED_NOTE, searchNoticeMessage, type PassageCard } from "@/lib/usage";
 import { CopyButton } from "./CopyButton";
 
 interface Props {
@@ -10,6 +11,53 @@ interface Props {
 
 const CHIP_CLASS =
     "rounded-lg border border-[#7c6cfc]/30 bg-[#7c6cfc]/10 backdrop-blur-md px-3 py-1 text-xs font-medium text-[#7c6cfc] dark:text-[#a599ff] dark:border-[#7c6cfc]/40 dark:bg-[#7c6cfc]/20";
+
+// Passage search mode: why there's no AI answer, then the passages as cards.
+function PassageSearch({ message }: Props) {
+    const passages: PassageCard[] = message.passages ?? [];
+    return (
+        <div className="relative z-10">
+            <p className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
+                <Search size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{searchNoticeMessage(message.notice)}</span>
+            </p>
+            {passages.length === 0 ? (
+                <p className="mt-3 text-sm text-slate-600 dark:text-neutral-400">No passages matched this question.</p>
+            ) : (
+                <ol className="mt-3 space-y-2">
+                    {passages.map((passage) => (
+                        <li
+                            key={passage.id}
+                            className="rounded-xl border border-white/70 bg-white/50 px-4 py-3 dark:border-white/[0.06] dark:bg-white/[0.03]"
+                        >
+                            <div className="text-xs font-medium text-[#7c6cfc] dark:text-[#a599ff]">{passage.label}</div>
+                            <div className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white">
+                                {passage.url ? (
+                                    <a href={passage.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                                        {passage.title}
+                                    </a>
+                                ) : (
+                                    passage.title
+                                )}
+                            </div>
+                            <p className="mt-1 text-sm leading-relaxed text-slate-700 dark:text-neutral-300">{passage.excerpt}</p>
+                            {passage.url && (
+                                <a
+                                    href={passage.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="mt-1 inline-block text-xs text-[#7c6cfc] underline dark:text-[#9b8dff]"
+                                >
+                                    Read it on churchofjesuschrist.org
+                                </a>
+                            )}
+                        </li>
+                    ))}
+                </ol>
+            )}
+        </div>
+    );
+}
 
 export function MessageBubble({ message }: Props) {
     const isUser = message.role === "user";
@@ -37,6 +85,8 @@ export function MessageBubble({ message }: Props) {
                     <p className="whitespace-pre-wrap text-[15px] leading-relaxed relative z-10">
                         {message.content}
                     </p>
+                ) : message.kind === "search" ? (
+                    <PassageSearch message={message} />
                 ) : (
                     <div
                         className="
@@ -88,7 +138,7 @@ export function MessageBubble({ message }: Props) {
                     </div>
                 )}
 
-                {!isUser && (
+                {!isUser && message.kind !== "search" && (
                     <div className="relative z-10 mt-3 -mb-1.5 -mr-2 flex items-center justify-end gap-2">
                         {message.verified && !message.streaming && (
                             <span
@@ -97,6 +147,15 @@ export function MessageBubble({ message }: Props) {
                             >
                                 <ShieldCheck size={13} aria-hidden="true" />
                                 Verified against sources
+                            </span>
+                        )}
+                        {message.checkFailed && !message.verified && !message.streaming && (
+                            <span
+                                className="mr-auto inline-flex items-center gap-1 text-xs text-amber-700 dark:text-amber-300"
+                                title="The automatic check of this answer against its sources couldn't run."
+                            >
+                                <Info size={13} aria-hidden="true" />
+                                {NOT_VERIFIED_NOTE}
                             </span>
                         )}
                         {message.stopped && message.content && (

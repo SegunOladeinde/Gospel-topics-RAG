@@ -174,14 +174,15 @@ def test_no_material_found_streams_the_fixed_reply(client):
     assert events[1][1]["sources"] == []
 
 
-def test_refusals_are_plain_json_before_any_streaming(client):
+def test_refusals_and_passage_searches_are_plain_json_before_any_streaming(client):
     for _ in range(USER_LIMIT):
         _stream(client, user_id="s4")
-    blocked = _stream(client, user_id="s4")
-    assert blocked.status_code == 429
-    assert blocked.headers["content-type"].startswith("application/json")
-    assert blocked.json()["detail"] == "USER_LIMIT_REACHED"
-    assert blocked.json()["reset_at"]
+    searched = _stream(client, user_id="s4")
+    assert searched.status_code == 200
+    assert searched.headers["content-type"].startswith("application/json")
+    assert searched.json()["mode"] == "search"
+    assert searched.json()["notice"]["reason"] == "user_limit"
+    assert searched.json()["notice"]["resets_at"]
 
     too_long = _stream(client, "a" * 2001, user_id="s5")
     assert too_long.status_code == 400
