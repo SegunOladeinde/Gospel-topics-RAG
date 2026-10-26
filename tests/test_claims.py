@@ -53,6 +53,12 @@ def test_sentences_are_split_without_cutting_references_or_lines():
     ]
 
 
+def test_initials_in_a_name_dont_end_a_sentence():
+    text = "Elder Jeffrey R. Holland taught this. Joseph F. Smith agreed."
+    assert [text[s:e] for s, e in split_sentences(text)] == [
+        "Elder Jeffrey R. Holland taught this.", "Joseph F. Smith agreed."]
+
+
 @pytest.mark.anyio
 async def test_supported_answer_is_verified_and_unchanged():
     answer = "Emma married Joseph Smith in 1827. She led the Relief Society. Keep praying about it!"

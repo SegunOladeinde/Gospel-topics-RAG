@@ -90,8 +90,8 @@ class ClaimCheck:
 
 # A sentence ends at . ! or ? (and any closing quote or bracket), then a space
 # and a capital letter or an opening quote/bracket, so "1 Ne. 5:13" and
-# "600 B.C. in" aren't cut.
-_SENTENCE_END = re.compile(r"[.!?][”\"')]*(\s+)(?=[“\"(A-Z])")
+# "600 B.C. in" aren't cut, nor is a name at an initial ("Jeffrey R. Holland").
+_SENTENCE_END = re.compile(r"(?:(?<!\b[A-Z])\.|[!?])[”\"')]*(\s+)(?=[“\"(A-Z])")
 
 
 def split_sentences(answer: str) -> list[tuple[int, int]]:
