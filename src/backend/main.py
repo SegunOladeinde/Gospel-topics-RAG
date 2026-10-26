@@ -176,6 +176,16 @@ CHAT_MODEL = "gpt-4o-mini"
 # Deliberately kept separate from CHAT_MODEL so we can swap it independently.
 REWRITE_MODEL = "gpt-4o-mini"
 
+# The model that checks each answer's claims against its passages
+# (claims.check_claims). gpt-4o: on the eval, gpt-4o-mini let through claims
+# that went beyond the passages (faithfulness 93-97% run to run).
+# CLAIM_CHECK_MODEL overrides it.
+DEFAULT_CLAIM_CHECK_MODEL = "gpt-4o"
+
+
+def claim_check_model() -> str:
+    return os.getenv("CLAIM_CHECK_MODEL", "").strip() or DEFAULT_CLAIM_CHECK_MODEL
+
 # Longest question we'll answer. The UI caps its input at the same length;
 # this is the server-side guarantee. (Message.content allows more because
 # replayed assistant answers can be longer.)
@@ -233,6 +243,10 @@ SYSTEM_PROMPT = (
     "those references in your answer. Cite a scripture reference ONLY if it "
     "appears in the passages, exactly as they give it, next to what you say "
     "about it; never guess or work out verse numbers yourself. "
+    "Don't connect two different things (say that one is the other, or "
+    "that one is part of or the same as the other) unless a single passage "
+    "makes that connection; verses listed together in a passage may be "
+    "about different things. "
     "Occasionally (not every message) remind the user that personal "
     "prayer and the Holy Spirit are the ultimate witnesses of truth, "
     "and note that you are not an official resource of "
@@ -586,6 +600,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.keyword_refresher = KeywordIndexRefresher(app.state.retriever, bm25_refresh_seconds())
         app.state.keyword_refresher.start()
     app.state.chat_model = ChatOpenAI(model=CHAT_MODEL, temperature=0)
+    app.state.claim_model = ChatOpenAI(model=claim_check_model(), temperature=0)
+    logger.info("Claims are checked with %s.", claim_check_model())
     logger.info("Startup complete: retrieval is ready for queries.")
 
     yield  # <-- the app runs here, handling requests, until it shuts down
@@ -601,6 +617,10 @@ def get_retriever(request: Request) -> Retriever:
 
 def get_chat_model(request: Request) -> ChatOpenAI:
     return request.app.state.chat_model
+
+
+def get_claim_model(request: Request) -> ChatOpenAI:
+    return request.app.state.claim_model
 
 def get_db(request: Request) -> Iterator[Session | None]:
     """Yield a DB session for one request (None if no database is configured).
@@ -1367,7 +1387,7 @@ class FinalAnswer:
 FALLBACK_SOURCES = 3
 
 
-async def finalize_answer(raw: str, prepared: PreparedAnswer, chat_model) -> FinalAnswer:
+async def finalize_answer(raw: str, prepared: PreparedAnswer, claim_model) -> FinalAnswer:
     """From the model's full output to the answer users see.
 
     1. The USED line says which numbered passages the answer drew on.
@@ -1376,7 +1396,7 @@ async def finalize_answer(raw: str, prepared: PreparedAnswer, chat_model) -> Fin
        support it, each change logged. A passage that supports a reference
        counts as used even if the model didn't list it.
     3. Every claim is checked against the used passages (claims.check_claims,
-       one small model call): unsupported ones are rewritten or removed, and
+       one call to claim_model): unsupported ones are rewritten or removed, and
        mostly unsupported answers become the "couldn't find this" reply.
     4. Only the used passages' sources are shown (and saved); with none
        named, the first FALLBACK_SOURCES. A "couldn't find this" reply shows none.
@@ -1402,7 +1422,7 @@ async def finalize_answer(raw: str, prepared: PreparedAnswer, chat_model) -> Fin
     # With each passage's source name, so "Gospel Topics explains..." can be checked too.
     labelled = [f"{source_link_for(describe_source(d), d.metadata.get('title'), d.metadata.get('url')).label}\n"
                 f"{d.page_content}" for d in shown]
-    claims = await check_claims(check.answer, labelled, chat_model, suggestion=links[0].label if links else None)
+    claims = await check_claims(check.answer, labelled, claim_model, suggestion=links[0].label if links else None)
     if claims.declined:
         return FinalAnswer(claims.answer, [], [], check.corrections, claims)
     return FinalAnswer(claims.answer, sources, links, check.corrections, claims)
@@ -1587,6 +1607,7 @@ async def query(
     x_user_role: str | None = Header(default="", alias="X-User-Role"),
     retriever: Retriever = Depends(get_retriever),
     chat_model: ChatOpenAI = Depends(get_chat_model),
+    claim_model: ChatOpenAI = Depends(get_claim_model),
     db = Depends(get_db),
 ) -> QueryResponse:
     """Answer a doctrinal question, grounded in the scraped LDS source texts,
@@ -1620,7 +1641,7 @@ async def query(
             raise HTTPException(status_code=503, detail=ASSISTANT_UNAVAILABLE_DETAIL) from exc
         logger.error("Chat completion failed for question=%r", question, exc_info=exc)
         raise HTTPException(status_code=502, detail=ANSWER_FAILED_DETAIL) from exc
-    final = await finalize_answer(str(response.content), prepared, chat_model)
+    final = await finalize_answer(str(response.content), prepared, claim_model)
     return record_answer(db, caller, payload, final.answer, final.sources, final.links, final.verified)
 
 
@@ -1685,6 +1706,7 @@ async def query_stream(
     x_user_role: str | None = Header(default="", alias="X-User-Role"),
     retriever: Retriever = Depends(get_retriever),
     chat_model: ChatOpenAI = Depends(get_chat_model),
+    claim_model: ChatOpenAI = Depends(get_claim_model),
     # scope="request" keeps the session open until the stream has finished,
     # so the turn can be saved after the last token.
     db = Depends(get_db, scope="request"),
@@ -1780,7 +1802,7 @@ async def query_stream(
             if not finished and not failed and parts:
                 log_query(db, caller)
 
-        final = await finalize_answer("".join(parts), prepared, chat_model)
+        final = await finalize_answer("".join(parts), prepared, claim_model)
         response = record_answer(db, caller, payload, final.answer, final.sources, final.links, final.verified)
         yield sse_event("done", response.model_dump(mode="json"))
 

@@ -11,6 +11,10 @@ answer next to the passages the answer drew on, and labels it:
        the sentence rewritten to say only what the passages support, or ""
        when nothing in it is
 
+A sentence that links two distinct things ("the stones were the Urim and
+Thummim") is supported only if one passage makes that link; stitched
+together from two passages, it's U and the link is dropped.
+
 Unsupported sentences are replaced or removed (each change logged). When
 more than half the claims had to be removed outright (nothing in them is
 supported), or no claim was supported as written, the whole answer is
@@ -34,7 +38,8 @@ from pydantic import BaseModel, Field
 logger = logging.getLogger(__name__)
 
 NOT_FOUND = "I couldn't find this in the sources I have."
-CHECK_TIMEOUT_SECONDS = 8.0
+# gpt-4o (main.DEFAULT_CLAIM_CHECK_MODEL) sometimes needs more than 8 s.
+CHECK_TIMEOUT_SECONDS = 15.0
 
 CHECK_PROMPT = """You check an answer about Latter-day Saint teachings against the reference passages it was based on.
 
@@ -46,6 +51,15 @@ N - no factual claim: a greeting, thanks, transition, encouragement, an invitati
     is not an official Church resource, a suggested question, or a statement that the sources
     don't cover something.
 U - unsupported: anything in it is not in the passages, or goes beyond or contradicts them.
+
+Links between things: when a sentence says two distinct things are the same, or connects them
+("the stones were the Urim and Thummim", "the seer stone was used to translate the plates", "X
+was given as Y"), that link must be stated in ONE passage. If one passage mentions the first thing
+and another the second, and none connects them, the sentence is U even if each part is supported:
+fix it by dropping the link and keeping what a single passage says about each. The same goes for
+a sentence that, read with the sentences before it, presents a different thing as part of what
+the answer is about (in an answer about the 16 stones, "Additionally, these two stones will be
+given unto thee" when no passage says those two are among the 16): U, fix "".
 
 For each U sentence, give "fix": the sentence rewritten to state only what the passages support,
 keeping its wording and tone as far as possible, or "" if nothing in it is supported.
