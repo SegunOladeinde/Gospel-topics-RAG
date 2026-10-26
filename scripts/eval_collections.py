@@ -44,6 +44,7 @@ import inspect
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -56,6 +57,7 @@ load_dotenv(PROJECT_ROOT / ".env")
 from langchain_openai import ChatOpenAI  # noqa: E402
 
 import src.backend.main as backend  # noqa: E402
+from src.backend import costs  # noqa: E402
 from src.backend.database import get_session_factory  # noqa: E402
 from src.backend.main import (  # noqa: E402
     CHAT_MODEL,
@@ -105,6 +107,7 @@ class Capturing:
 async def answer(item: dict, retriever: Capturing, chat, claim_model=None) -> dict:
     backend._INTENT_CACHE.clear()
     retriever.last = []
+    spent_before, started = costs.spent(), time.perf_counter()
     history = [Message(**m) for m in item.get("history", [])]
     prepared = await backend.prepare_answer(item["question"], history, retriever, chat)
     raw, corrections, claim_check, verified = None, [], None, False
@@ -152,6 +155,8 @@ async def answer(item: dict, retriever: Capturing, chat, claim_model=None) -> di
         "cited_chapters": sorted(cited),
         "manual_chapters": sorted(manual_refs),
         "cites_manual_ref": bool(cited & manual_refs) if manual_refs else None,
+        "usd": round(costs.spent() - spent_before, 6),  # routing, answer and claim check
+        "seconds": round(time.perf_counter() - started, 2),
     }
     if item.get("cites"):
         result["cites_expected"] = any(c in text.replace("Doctrine and Covenants", "D&C") for c in item["cites"])
@@ -212,11 +217,23 @@ def accuracy_report(before: dict, after: dict, items: list[dict]) -> dict:
 
 
 # Faithfulness is judged with the same labels as the app's claim check
-# (claims.check_claims). gpt-4o, as for the earlier runs; --judge-model sets
-# another, e.g. to cross-check now that the app's checker is gpt-4o too.
-# Eval only: the app never calls the judge.
-JUDGE_MODEL = "gpt-4o"
-USD_PER_MILLION = {"gpt-4o-mini": (0.15, 0.60), "gpt-4o": (2.50, 10.00)}  # input, output
+# (claims.check_claims): gpt-4o-mini on every answer, and the larger gpt-4o on
+# the hardest questions only, to keep evals within the AI budget. Eval only:
+# the app never calls the judges.
+JUDGE_MODEL = "gpt-4o-mini"
+HARD_JUDGE_MODEL = "gpt-4o"
+HARD_QUESTIONS = (
+    "bom-brother-of-jared", "stones-sixteen", "stones-urim-and-thummim", "stones-seer-stone-vs-urim",
+    "cht-liberty-jail", "cht-emma-smith", "bom-moroni-promise", "bom-alma32-faith",
+    "decline-lagos-population", "decline-world-cup-2024",
+)
+# An eval run stops answering once it has spent this much (costs.spent()).
+DEFAULT_MAX_USD = 0.30
+
+
+def judged_model(name: str) -> ChatOpenAI:
+    """A model whose calls are logged to the AI budget as eval spend (costs.py)."""
+    return ChatOpenAI(model=name, temperature=0, callbacks=[costs.CostCallback(name)])
 
 
 # The app's claim-check timeout is for gpt-4o-mini inline; the larger judge,
@@ -251,8 +268,32 @@ async def faithfulness(answers: dict, judge) -> dict:
     return {qid: r for qid, r in results if r is not None}
 
 
+async def hard_questions_report(after: dict, items: list[dict], judge_model: str = HARD_JUDGE_MODEL) -> dict:
+    """The hardest questions, judged by the larger model: an answer is faithful
+    when every claim is supported; a decline question when it's declined."""
+    from src.backend.claims import declined as is_decline
+
+    by_id = {i["id"]: i for i in items}
+    hard = [q for q in HARD_QUESTIONS if q in after]
+    judged = await faithfulness({q: after[q] for q in hard if by_id[q].get("expect") != "decline"},
+                                judged_model(judge_model))
+    rows = {}
+    for q in hard:
+        if by_id[q].get("expect") == "decline":
+            rows[q] = {"declined": is_decline(after[q]["answer"]), "faithful": is_decline(after[q]["answer"])}
+        else:
+            r = judged.get(q) or {"supported": 0, "unsupported": 0, "checked": False, "unsupported_sentences": []}
+            rows[q] = {**r, "faithful": r["checked"] and r["unsupported"] == 0 and not is_decline(after[q]["answer"])}
+    print(f"\nhard questions ({judge_model}):")
+    for q, r in rows.items():
+        detail = f"declined={r['declined']}" if "declined" in r else f"{r['supported']}/{r['supported'] + r['unsupported']}"
+        print(f"  {q:<34} faithful={r['faithful']!s:<5} {detail}  {r.get('unsupported_sentences') or ''}")
+    return {"judge": judge_model, "faithful": f"{sum(r['faithful'] for r in rows.values())}/{len(rows)}",
+            "per_question": rows}
+
+
 async def grounding_report(before: dict, after: dict, items: list[dict], judge_model: str = JUDGE_MODEL) -> dict:
-    judge = ChatOpenAI(model=judge_model, temperature=0)
+    judge = judged_model(judge_model)
     fb, fa = await faithfulness(before, judge), await faithfulness(after, judge)
 
     def pooled(rows):
@@ -281,8 +322,7 @@ async def grounding_report(before: dict, after: dict, items: list[dict], judge_m
     checks = [a["claim_check"] for a in after.values() if a.get("claim_check") and a["claim_check"]["checked"]]
     seconds = sorted(c["seconds"] for c in checks)
     claim_model = backend.claim_check_model()
-    price = USD_PER_MILLION.get(claim_model, (0.0, 0.0))
-    cost = [(c["input_tokens"] * price[0] + c["output_tokens"] * price[1]) / 1e6 for c in checks]
+    cost = [costs.estimate_usd(claim_model, c["input_tokens"], c["output_tokens"]) for c in checks]
     summary = {
         "faithfulness": {"before": pooled(fb), "after": pooled(fa), "judge": judge_model,
                          "per_question": {"before": fb, "after": fa}},
@@ -401,12 +441,19 @@ async def main() -> None:
     parser.add_argument("--faithfulness-compare", type=Path,
                         help="an earlier --answers run: judge claims, declines, claim-check cost (and accuracy)")
     parser.add_argument("--judge-model", default=JUDGE_MODEL, help=f"faithfulness judge (default {JUDGE_MODEL})")
+    parser.add_argument("--hard-judge-model", default=HARD_JUDGE_MODEL,
+                        help=f"judge for the hardest questions (default {HARD_JUDGE_MODEL})")
+    parser.add_argument("--max-usd", type=float, default=DEFAULT_MAX_USD,
+                        help=f"stop answering once this much is spent (default {DEFAULT_MAX_USD})")
     parser.add_argument("--human-review", type=Path, help="write 20 answers and their sources to this markdown file")
     parser.add_argument("--accuracy-compare", type=Path,
                         help="an earlier --answers run: compare shown-source relevance and verified references")
     parser.add_argument("--tune", action="store_true",
                         help="score study-group caps 2-4 x thresholds 0.55/0.60 against --compare")
     args = parser.parse_args()
+    # Every OpenAI call below goes in the app's AI budget log, as eval spend.
+    costs.configure(get_session_factory())
+    costs.set_spending("eval")
 
     items = json.loads(QUESTIONS.read_text(encoding="utf-8"))
     searched = [i for i in items if i.get("relevant")]
@@ -442,11 +489,15 @@ async def main() -> None:
               "retrieval": retrieval}
 
     if args.answers:
-        chat = ChatOpenAI(model=CHAT_MODEL, temperature=0)
-        claim_model = ChatOpenAI(model=backend.claim_check_model(), temperature=0)  # as the app checks claims
+        # As the app answers and checks claims, with every call logged as eval spend.
+        chat = ChatOpenAI(model=CHAT_MODEL, temperature=0, max_tokens=backend.ANSWER_MAX_TOKENS,
+                          callbacks=[costs.CostCallback(CHAT_MODEL)])
+        claim_model = judged_model(backend.claim_check_model())
         live = Capturing(retriever)
         result["answers"] = {}
         for item in items:
+            if costs.spent() >= args.max_usd:
+                sys.exit(f"Stopped: spent ${costs.spent():.4f}, over --max-usd ${args.max_usd:.2f}.")
             result["answers"][item["id"]] = await answer(item, live, chat, claim_model)
             a = result["answers"][item["id"]]
             print(f"  answered {item['id']:<36} cites expected: {a.get('cites_expected', '-')!s:<5} "
@@ -456,6 +507,7 @@ async def main() -> None:
         earlier = json.loads(args.faithfulness_compare.read_text(encoding="utf-8"))["answers"]
         result["accuracy"] = accuracy_report(earlier, result["answers"], items)
         result["grounding"] = await grounding_report(earlier, result["answers"], items, args.judge_model)
+        result["hard_questions"] = await hard_questions_report(result["answers"], items, args.hard_judge_model)
     if args.human_review and "answers" in result:
         export_human_review(args.human_review, result["answers"], items)
 
@@ -473,6 +525,9 @@ async def main() -> None:
                   f"{r['verdict']:<7}  {r['older_sources_kept']}")
         print(json.dumps(result["summary"], indent=1))
 
+    costs.flush()
+    result["eval_usd"] = round(costs.spent(), 4)
+    print(f"eval spend: ${costs.spent():.4f} (logged to ai_cost_logs as purpose=eval)")
     args.output.parent.mkdir(exist_ok=True)
     args.output.write_text(json.dumps(result, indent=1, ensure_ascii=False), encoding="utf-8")
     print(f"wrote {args.output}")
