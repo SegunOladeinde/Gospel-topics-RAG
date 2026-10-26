@@ -78,10 +78,11 @@ class Transport:
         return len(PASSAGES)
 
 
-def grouped(similarity, max_added=2, min_similarity=0.60, relative=False, k=2):
+def grouped(similarity, max_added=2, min_similarity=0.60, relative=False, k=2, **weak_core):
     transport, embeddings = Transport(similarity), CountingEmbeddings()
     make = lambda cols: PgvectorBm25Retriever(transport, embeddings, k=k, min_similarity=0.30, collections=cols)  # noqa: E731
-    return GroupedRetriever(make(CORE), make(STUDY), max_added, min_similarity, relative), transport, embeddings
+    return (GroupedRetriever(make(CORE), make(STUDY), max_added, min_similarity, relative, **weak_core),
+            transport, embeddings)
 
 
 def ids(docs):
@@ -120,6 +121,44 @@ async def test_relative_floor_lets_in_study_passages_closer_than_any_core_one():
     relative, _, _ = grouped(similarity, relative=True)
     # 0.52 beats the best core passage (0.40); 0.38 doesn't.
     assert ids(await relative.ainvoke("How does the seed comparison work?"))[2:] == [3]
+
+
+@pytest.mark.anyio
+async def test_weak_core_lowers_the_study_floor():
+    # No core passage reaches 0.60: study passages down to 0.53 may join.
+    similarity = {1: 0.58, 2: 0.50, 3: 0.56, 4: 0.55, 5: 0.20}
+    today, _, _ = grouped(similarity, relative=True)
+    assert ids(await today.ainvoke("faith"))[2:] == []  # the floor is the best core passage, 0.58
+    lowered, _, _ = grouped(similarity, relative=True, weak_core_floor=0.53)
+    assert ids(await lowered.ainvoke("faith"))[2:] == [3, 4]
+
+
+@pytest.mark.anyio
+async def test_weak_core_floor_never_raises_the_floor():
+    similarity = {1: 0.40, 2: 0.35, 3: 0.45, 4: 0.30, 5: 0.10}
+    retriever, _, _ = grouped(similarity, relative=True, weak_core_floor=0.53)
+    assert ids(await retriever.ainvoke("faith"))[2:] == [3]  # 0.45 still beats the best core passage
+
+
+@pytest.mark.anyio
+async def test_strong_core_keeps_the_usual_floor():
+    retriever, _, _ = grouped({1: 0.65, 2: 0.50, 3: 0.58, 4: 0.55, 5: 0.20}, relative=True,
+                              weak_core_floor=0.53, weak_core_keyword_min_similarity=0.50)
+    assert ids(await retriever.ainvoke("faith"))[2:] == []
+
+
+@pytest.mark.anyio
+async def test_weak_core_adds_the_best_study_keyword_hit():
+    # Liberty Jail is only a keyword match in the study group and too far from
+    # the question for the floor, but the core has nothing close either.
+    similarity = {1: 0.55, 2: 0.50, 3: 0.70, 4: 0.30, 5: 0.51}
+    kwargs = dict(max_added=1, relative=True, k=1, weak_core_floor=0.53)
+    without, _, _ = grouped(similarity, **kwargs)
+    assert ids(await without.ainvoke("Liberty Jail"))[1:] == [3]
+    with_keyword, _, _ = grouped(similarity, **kwargs, weak_core_keyword_min_similarity=0.50)
+    assert ids(await with_keyword.ainvoke("Liberty Jail"))[1:] == [3, 5]
+    strong_core, _, _ = grouped({**similarity, 1: 0.65}, **kwargs, weak_core_keyword_min_similarity=0.50)
+    assert ids(await strong_core.ainvoke("Liberty Jail"))[1:] == [3]
 
 
 def test_staleness_and_rebuild_cover_both_groups():
