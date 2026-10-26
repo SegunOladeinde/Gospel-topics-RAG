@@ -204,7 +204,14 @@ def main() -> None:
 
     from langchain_openai import OpenAIEmbeddings
 
-    embeddings = OpenAIEmbeddings(model=config.embedding_model, max_retries=2)
+    from src.backend import costs
+    from src.backend.database import get_session_factory
+
+    # The embedding cost goes in the app's AI budget log (src/backend/costs.py).
+    costs.configure(get_session_factory())
+    costs.set_spending("ingestion")
+    embeddings = costs.TrackedEmbeddings(OpenAIEmbeddings(model=config.embedding_model, max_retries=2),
+                                         config.embedding_model)
 
     def embed(texts: list[str]) -> list[list[float]]:
         missing = [t for t in texts if t not in known]
@@ -217,6 +224,7 @@ def main() -> None:
         report = run_ingestion(config, documents, store, embed=embed, dry_run=False,
                                resolve_url=resolver, already_embedded=known.__contains__,
                                max_documents=args.max_docs, force=args.force, write_batch_docs=args.batch_docs)
+    costs.flush()
     print({k: v for k, v in asdict(report).items()})
     print(f"done in {time.monotonic() - started:.0f}s ({report.pages_per_minute:.0f} pages/min written); "
           f"pages whose URL moved: {resolver.moved}")

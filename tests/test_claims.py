@@ -164,13 +164,13 @@ def test_verified_is_saved_and_returned_with_the_chat(tmp_path):
     assert [(m.role, m.verified) for m in messages] == [("user", False), ("assistant", True)]
 
 
-def test_claim_check_model_defaults_to_gpt_4o_and_can_be_set(monkeypatch):
+def test_claim_check_model_defaults_to_gpt_4o_mini_and_can_be_set(monkeypatch):
     monkeypatch.delenv("CLAIM_CHECK_MODEL", raising=False)
-    assert backend.claim_check_model() == "gpt-4o"
-    monkeypatch.setenv("CLAIM_CHECK_MODEL", " gpt-4o-mini ")
     assert backend.claim_check_model() == "gpt-4o-mini"
-    monkeypatch.setenv("CLAIM_CHECK_MODEL", "")
+    monkeypatch.setenv("CLAIM_CHECK_MODEL", " gpt-4o ")
     assert backend.claim_check_model() == "gpt-4o"
+    monkeypatch.setenv("CLAIM_CHECK_MODEL", "")
+    assert backend.claim_check_model() == "gpt-4o-mini"
 
 
 def test_query_checks_claims_with_the_claim_model_not_the_chat_model(monkeypatch):

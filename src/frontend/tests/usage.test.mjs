@@ -8,7 +8,7 @@ import {
   MAX_REQUEST_MESSAGES,
   formatResetTime,
   limitMessage,
-  shouldPromptSignIn,
+  searchNoticeMessage,
   toChatError,
   trimForRequest,
   usageLabel,
@@ -99,16 +99,38 @@ describe("usageLabel", () => {
   });
 });
 
-describe("shouldPromptSignIn", () => {
-  it("is true only for a signed-out guest with no questions left", () => {
-    assert.equal(shouldPromptSignIn(guest({ remaining: 0 }), false), true);
-    assert.equal(shouldPromptSignIn(guest({ remaining: 1 }), false), false);
-    assert.equal(shouldPromptSignIn(user({ remaining: 0 }), true), false);
-    assert.equal(shouldPromptSignIn(null, false), false);
+describe("searchNoticeMessage", () => {
+  it("tells a signed-in user when their answers reset, in their own time", () => {
+    assert.equal(
+      searchNoticeMessage({ reason: "user_limit", resets_at: "2026-10-21T15:42:00Z" }, NOW, "en-US", "UTC"),
+      "You've used your 7 AI answers for today (resets at 3:42 PM). You can still search the sources below."
+    );
   });
 
-  it("doesn't prompt someone who just signed in while guest usage is still showing", () => {
-    assert.equal(shouldPromptSignIn(guest({ remaining: 0 }), true), false);
+  it("invites a guest to sign in", () => {
+    assert.equal(
+      searchNoticeMessage({ reason: "guest_limit", resets_at: null }),
+      "Sign in for 7 AI answers a day, or keep searching the sources below."
+    );
+  });
+
+  it("gives the date AI answers return when the monthly budget is used up", () => {
+    assert.equal(
+      searchNoticeMessage({ reason: "monthly_budget", resets_at: "2026-11-01T00:00:00Z" }, NOW, "en-US", "UTC"),
+      "This free study tool has used its AI budget for this month. AI answers return on November 1. " +
+        "Meanwhile, here are the most relevant passages for your question."
+    );
+  });
+
+  it("gives the time AI answers return when today's budget is used up", () => {
+    assert.match(
+      searchNoticeMessage({ reason: "daily_budget", resets_at: "2026-10-22T00:00:00Z" }, NOW, "en-US", "UTC"),
+      /used today's AI budget\. AI answers return at Thu 12:00 AM\. Meanwhile/
+    );
+  });
+
+  it("still says something for a saved search reopened later", () => {
+    assert.match(searchNoticeMessage(undefined), /most relevant passages/);
   });
 });
 

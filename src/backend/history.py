@@ -31,6 +31,10 @@ class StoredMessage(BaseModel):
     sources: list[str]
     source_links: list[SourceLink]
     verified: bool = False
+    # "search": a passage search (no AI answer); passages holds its cards
+    # ({id, label, title, excerpt, url}, main.PassageCard).
+    kind: str = "answer"
+    passages: list[dict] = []
 
 
 class ConversationDetail(ConversationSummary):
@@ -74,8 +78,9 @@ def save_turn(
     conversation_id: str | None,
     question: str,
     answer: str,
-    sources: Sequence[str | SourceLink],
+    sources: Sequence[str | SourceLink | dict],
     verified: bool = False,
+    kind: str = "answer",
 ) -> str:
     """Append one question + answer, creating the conversation if needed.
 
@@ -99,7 +104,8 @@ def save_turn(
             ChatMessage(conversation_id=conversation.id, role="user", content=question, sources=[], created_at=now),
             ChatMessage(
                 conversation_id=conversation.id, role="assistant", content=answer,
-                sources=[_stored_source(source) for source in sources], verified=verified, created_at=now,
+                sources=[_stored_source(source) for source in sources], verified=verified, kind=kind,
+                created_at=now,
             ),
         ]
     )
@@ -139,6 +145,9 @@ def get_conversation(db: Session, user_id: str, conversation_id: str) -> Convers
                 sources=[_source_id(entry) for entry in message.sources or []],
                 source_links=[_link(entry) for entry in message.sources or []],
                 verified=bool(message.verified),
+                kind=message.kind or "answer",
+                passages=[entry for entry in message.sources or [] if isinstance(entry, dict)]
+                if message.kind == "search" else [],
             )
             for message in messages
         ],

@@ -173,25 +173,30 @@ class TestUsageEndpoint:
 
 
 class TestLimitResponse:
-    def test_user_limit_includes_reset_time(self, client, db):
+    def test_user_over_the_limit_gets_a_passage_search_with_the_reset_time(self, client, db):
         for _ in range(USER_LIMIT):
-            assert _ask(client, user_id="u20").status_code == 200
+            assert _ask(client, user_id="u20").json()["mode"] == "answer"
         oldest = db.query(UserQueryLog).filter_by(user_identifier="u20").order_by(UserQueryLog.created_at).first()
 
-        blocked = _ask(client, user_id="u20")
-        assert blocked.status_code == 429
-        body = blocked.json()
-        assert body["detail"] == "USER_LIMIT_REACHED"
-        reset_at = datetime.fromisoformat(body["reset_at"])
+        searched = _ask(client, user_id="u20")
+        assert searched.status_code == 200
+        body = searched.json()
+        assert body["mode"] == "search" and body["answer"] == ""
+        assert body["notice"]["reason"] == "user_limit"
+        reset_at = datetime.fromisoformat(body["notice"]["resets_at"])
         expected = oldest.created_at.replace(tzinfo=oldest.created_at.tzinfo or timezone.utc) + USER_WINDOW
         assert reset_at == expected
         assert body["usage"]["remaining"] == 0
+        assert body["passages"][0]["label"] == "Topical Guide"
+        assert body["passages"][0]["title"] == "Faith"
+        assert body["passages"][0]["excerpt"] == "Faith is..."
+        assert body["passages"][0]["url"].endswith("/scriptures/tg/faith?lang=eng")
 
-    def test_guest_limit_has_no_reset_time(self, client):
+    def test_guest_after_one_answer_gets_a_passage_search_with_no_reset_time(self, client):
         _ask(client, ip="9.9.9.3")
         body = _ask(client, ip="9.9.9.3").json()
-        assert body["detail"] == "GUEST_LIMIT_REACHED"
-        assert body["reset_at"] is None
+        assert body["mode"] == "search"
+        assert body["notice"] == {"reason": "guest_limit", "resets_at": None}
 
     def test_admin_is_never_blocked(self, client):
         for _ in range(USER_LIMIT + 3):
@@ -279,11 +284,16 @@ class TestHistory:
         assert client.get("/api/v1/conversations", headers=_headers(user_id="u", api_key="x")).status_code == 401
         assert client.get("/api/v1/conversations/abc", headers=_headers(user_id="u", api_key="x")).status_code == 401
 
-    def test_blocked_question_is_not_saved(self, client, db):
+    def test_a_passage_search_is_saved_as_a_search_entry_and_not_counted(self, client, db):
         for _ in range(USER_LIMIT):
             _ask(client, user_id="u34")
-        _ask(client, "One too many", user_id="u34")
-        assert db.query(ChatMessage).filter_by(content="One too many").count() == 0
+        body = _ask(client, "One too many", user_id="u34").json()
+        assert body["mode"] == "search"
+        assert db.query(UserQueryLog).filter_by(user_identifier="u34").count() == USER_LIMIT
+        saved = client.get(f"/api/v1/conversations/{body['conversation_id']}", headers=_headers(user_id="u34")).json()
+        assert [m["kind"] for m in saved["messages"]] == ["answer", "search"]
+        assert saved["messages"][0]["content"] == "One too many"
+        assert saved["messages"][1]["passages"][0]["title"] == "Faith"
 
 
 class TestDeleteConversation:

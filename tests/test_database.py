@@ -200,6 +200,7 @@ def broken_db():
     """A session whose every query raises, as if the database went away."""
     session = MagicMock(spec=Session)
     session.query.side_effect = OperationalError("SELECT 1", {}, Exception("connection refused"))
+    session.get.side_effect = OperationalError("SELECT 1", {}, Exception("connection refused"))
     app.dependency_overrides[get_db] = lambda: session
     yield session
     app.dependency_overrides.pop(get_db, None)

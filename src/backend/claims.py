@@ -22,8 +22,9 @@ replaced by the "couldn't find this" reply. A sentence narrowed to what the
 passages say doesn't count against the answer: the passages do answer it. An answer whose claims all passed is marked
 verified, which the UI shows as "Verified against sources".
 
-The check never blocks an answer: if the call fails or times out, the
-answer is returned as written, unverified.
+The check never blocks an answer: if the call fails or times out it's tried
+once more, and if that fails too the answer is returned as written, marked
+as not fully verified (the UI asks the reader to check the sources).
 """
 
 import asyncio
@@ -38,8 +39,9 @@ from pydantic import BaseModel, Field
 logger = logging.getLogger(__name__)
 
 NOT_FOUND = "I couldn't find this in the sources I have."
-# gpt-4o (main.DEFAULT_CLAIM_CHECK_MODEL) sometimes needs more than 8 s.
-CHECK_TIMEOUT_SECONDS = 15.0
+CHECK_TIMEOUT_SECONDS = 8.0
+# A check that fails or times out is tried once more before giving up.
+CHECK_ATTEMPTS = 2
 
 CHECK_PROMPT = """You check an answer about Latter-day Saint teachings against the reference passages it was based on.
 
@@ -92,6 +94,7 @@ class ClaimCheck:
     changes: list[ClaimChange] = field(default_factory=list)
     declined: bool = False  # replaced by the "couldn't find this" reply
     checked: bool = False  # False when the check couldn't run
+    failed: bool = False  # the check was tried and failed every time: shown as not fully verified
     seconds: float = 0.0
     input_tokens: int = 0
     output_tokens: int = 0
@@ -144,16 +147,23 @@ async def check_claims(answer: str, passages: list[str], model, suggestion: str 
         ("human", f"Passages:\n{numbered_passages}\n\nAnswer sentences:\n{numbered_sentences}"),
     ]
     started = time.perf_counter()
-    try:
-        checker = model.with_structured_output(Verdicts, include_raw=True)
-        response = await asyncio.wait_for(checker.ainvoke(messages), timeout=CHECK_TIMEOUT_SECONDS)
-        verdicts: Verdicts | None = response["parsed"]
-        if verdicts is None:
-            raise ValueError(f"unparseable claim check: {response.get('parsing_error')}")
-    except Exception:  # noqa: BLE001 - never block the answer on the check
-        result.seconds = time.perf_counter() - started
-        logger.warning("Claim check failed after %.1fs; answer left unverified.", result.seconds, exc_info=True)
-        return result
+    checker = model.with_structured_output(Verdicts, include_raw=True)
+    for attempt in range(1, CHECK_ATTEMPTS + 1):
+        try:
+            response = await asyncio.wait_for(checker.ainvoke(messages), timeout=CHECK_TIMEOUT_SECONDS)
+            verdicts: Verdicts | None = response["parsed"]
+            if verdicts is None:
+                raise ValueError(f"unparseable claim check: {response.get('parsing_error')}")
+            break
+        except Exception:  # noqa: BLE001 - never block the answer on the check
+            if attempt < CHECK_ATTEMPTS:
+                logger.info("Claim check attempt %d failed; trying again.", attempt, exc_info=True)
+                continue
+            result.seconds = time.perf_counter() - started
+            result.failed = True
+            logger.warning("Claim check failed %d times (%.1fs); answer shown as not fully verified.",
+                           CHECK_ATTEMPTS, result.seconds, exc_info=True)
+            return result
     result.seconds = time.perf_counter() - started
     usage = getattr(response["raw"], "usage_metadata", None) or {}
     result.input_tokens, result.output_tokens = usage.get("input_tokens", 0), usage.get("output_tokens", 0)

@@ -47,6 +47,7 @@ import time
 from collections import deque
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 
@@ -61,7 +62,7 @@ from slowapi.util import get_ipaddr
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response as StarletteResponse
 
-from src.backend.database import UserQueryLog, init_db
+from src.backend.database import AiCostLog, CachedAnswer, UserQueryLog, init_db
 from src.backend.history import (
     ConversationDetail,
     ConversationSummary,
@@ -81,11 +82,14 @@ from src.backend.retrieval import (
 from src.backend.retrieval.keyword import GENERIC_VERBS, collection_phrases
 from src.backend.retrieval.refresh import KeywordIndexRefresher
 from src.backend.citations import USED_MARKER, Correction, UsedMarkerFilter, check_references, split_used
+from src.backend import answer_cache, costs
+from src.backend.budget import budget_status, day_start, month_start
 from src.backend.claims import NOT_FOUND, ClaimCheck, check_claims, declined
+from src.backend.costs import CostCallback, TrackedEmbeddings, spending
 from src.backend.source_links import SourceLink, source_link, source_link_for
 from src.backend.usage import Usage, get_usage
 from dataclasses import dataclass, field
-from sqlalchemy import text
+from sqlalchemy import func, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -177,10 +181,13 @@ CHAT_MODEL = "gpt-4o-mini"
 REWRITE_MODEL = "gpt-4o-mini"
 
 # The model that checks each answer's claims against its passages
-# (claims.check_claims). gpt-4o: on the eval, gpt-4o-mini let through claims
-# that went beyond the passages (faithfulness 93-97% run to run).
-# CLAIM_CHECK_MODEL overrides it.
-DEFAULT_CLAIM_CHECK_MODEL = "gpt-4o"
+# (claims.check_claims). gpt-4o-mini keeps the app within its $3 a month
+# (budget.py); CLAIM_CHECK_MODEL overrides it.
+DEFAULT_CLAIM_CHECK_MODEL = "gpt-4o-mini"
+
+# Longest answer the model may write, in tokens: caps the cost of one answer.
+# The prompt asks for at most about 250 words, so it's rarely reached.
+ANSWER_MAX_TOKENS = 500
 
 
 def claim_check_model() -> str:
@@ -243,6 +250,7 @@ SYSTEM_PROMPT = (
     "those references in your answer. Cite a scripture reference ONLY if it "
     "appears in the passages, exactly as they give it, next to what you say "
     "about it; never guess or work out verse numbers yourself. "
+    "Keep answers to at most about 250 words. "
     "Don't connect two different things (say that one is the other, or "
     "that one is part of or the same as the other) unless a single passage "
     "makes that connection; verses listed together in a passage may be "
@@ -484,7 +492,8 @@ def load_retriever(session_factory=None) -> Retriever:
     The embeddings client is created once here and reused for every question
     (it keeps its HTTP connection pool).
     """
-    embeddings = OpenAIEmbeddings(model=EMBEDDING_MODEL, timeout=10.0)
+    # Every question's embedding is logged to the AI budget (costs.py).
+    embeddings = TrackedEmbeddings(OpenAIEmbeddings(model=EMBEDDING_MODEL, timeout=10.0), EMBEDDING_MODEL)
     backend = retriever_backend()
     if backend in ("pgvector", "pgvector_bm25"):
         if session_factory is not None:
@@ -583,6 +592,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # None when DATABASE_URL is unset or invalid, which disables rate
     # limiting. Set up first: the pgvector backend searches through it.
     app.state.db_session_factory = await asyncio.to_thread(init_db)
+    # Every OpenAI call's estimated cost goes to ai_cost_logs (the AI budget).
+    costs.configure(app.state.db_session_factory)
     backend = retriever_backend()
     logger.info("Starting up: retriever backend %s...", backend)
     # Attached directly to FastAPI's own per-app state object -- no separate
@@ -599,8 +610,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if isinstance(app.state.retriever, (PgvectorBm25Retriever, GroupedRetriever)):
         app.state.keyword_refresher = KeywordIndexRefresher(app.state.retriever, bm25_refresh_seconds())
         app.state.keyword_refresher.start()
-    app.state.chat_model = ChatOpenAI(model=CHAT_MODEL, temperature=0)
-    app.state.claim_model = ChatOpenAI(model=claim_check_model(), temperature=0)
+    app.state.chat_model = ChatOpenAI(
+        model=CHAT_MODEL, temperature=0, max_tokens=ANSWER_MAX_TOKENS, stream_usage=True,
+        callbacks=[CostCallback(CHAT_MODEL)],
+    )
+    app.state.claim_model = ChatOpenAI(
+        model=claim_check_model(), temperature=0, callbacks=[CostCallback(claim_check_model())],
+    )
     logger.info("Claims are checked with %s.", claim_check_model())
     logger.info("Startup complete: retrieval is ready for queries.")
 
@@ -776,6 +792,23 @@ class QueryRequest(BaseModel):
     )
 
 
+class PassageCard(BaseModel):
+    """One passage shown in passage search mode."""
+
+    id: str
+    label: str  # the collection, e.g. "Topical Guide"
+    title: str
+    excerpt: str
+    url: str | None
+
+
+class SearchNotice(BaseModel):
+    """Why the caller got passages instead of an AI answer, and when answers return."""
+
+    reason: Literal["guest_limit", "user_limit", "daily_budget", "monthly_budget"]
+    resets_at: datetime | None = None
+
+
 class QueryResponse(BaseModel):
     """The JSON body we send back to the frontend."""
 
@@ -802,6 +835,18 @@ class QueryResponse(BaseModel):
         default=False,
         description="Every claim in the answer was checked against its sources and supported.",
     )
+    check_failed: bool = Field(
+        default=False,
+        description="The claim check couldn't run (tried twice): show the answer as not fully verified.",
+    )
+    cached: bool = Field(default=False, description="A verified answer to the same question, reused at no AI cost.")
+    mode: Literal["answer", "search"] = Field(
+        default="answer",
+        description="search: no AI answer (out of answers, or the AI budget is used up); passages has the "
+        "most relevant passages and notice says why.",
+    )
+    passages: list["PassageCard"] = Field(default_factory=list)
+    notice: "SearchNotice | None" = None
 
     @model_validator(mode="after")
     def _links_from_ids(self) -> "QueryResponse":
@@ -1199,18 +1244,6 @@ def resolve_caller(
     )
 
 
-def limit_reached_response(usage: Usage) -> JSONResponse:
-    """429 with the same detail codes as before, plus when to try again."""
-    return JSONResponse(
-        status_code=429,
-        content={
-            "detail": "GUEST_LIMIT_REACHED" if usage.is_guest else "USER_LIMIT_REACHED",
-            "reset_at": usage.reset_at.isoformat() if usage.reset_at else None,
-            "usage": usage.model_dump(mode="json"),
-        },
-    )
-
-
 class UsageResponse(BaseModel):
     usage: Usage | None = Field(description="None when there's no database, so no limits are enforced.")
 
@@ -1382,6 +1415,10 @@ class FinalAnswer:
     def verified(self) -> bool:
         return bool(self.claims and self.claims.verified)
 
+    @property
+    def check_failed(self) -> bool:
+        return bool(self.claims and self.claims.failed)
+
 
 # Shown when the model names no passages (no USED line): the first few sources.
 FALLBACK_SOURCES = 3
@@ -1428,9 +1465,13 @@ async def finalize_answer(raw: str, prepared: PreparedAnswer, claim_model) -> Fi
     return FinalAnswer(claims.answer, sources, links, check.corrections, claims)
 
 
-def admit_question(payload: QueryRequest, caller: Caller, db) -> JSONResponse | None:
-    """Length and question-limit checks. Returns the 429 to send if the caller
-    is out of questions; raises HTTPException for other refusals."""
+def admit_question(payload: QueryRequest, caller: Caller, db) -> SearchNotice | None:
+    """The length check, then whether the caller gets an AI answer.
+
+    Returns why they get a passage search instead (out of answers, or the AI
+    budget is used up), or None for an AI answer. Raises HTTPException for an
+    over-long question, or a database outage with RATE_LIMIT_FAIL_CLOSED.
+    """
     # Before the limit check, so an over-long question doesn't use one up.
     if len(payload.messages[-1].content) > MAX_QUESTION_CHARS:
         raise HTTPException(status_code=400, detail=QUESTION_TOO_LONG_DETAIL)
@@ -1438,16 +1479,152 @@ def admit_question(payload: QueryRequest, caller: Caller, db) -> JSONResponse | 
         return None
     try:
         usage = get_usage(db, caller.identifier, is_guest=caller.is_guest, is_admin=caller.is_admin)
+        if usage.remaining == 0:
+            return SearchNotice(reason="guest_limit" if usage.is_guest else "user_limit", resets_at=usage.reset_at)
+        budget = budget_status(db)
+        if budget.reached:
+            logger.warning("AI budget reached (%s: $%.4f today, $%.4f this month); answering with passages.",
+                           budget.reached, budget.spent_today, budget.spent_month)
+            return SearchNotice(reason=f"{budget.reached}_budget", resets_at=budget.resets_at)
     except SQLAlchemyError:
         # A database outage shouldn't take the whole Q&A service down
         # with it, so by default the question is answered unmetered
         # (fail-open). RATE_LIMIT_FAIL_CLOSED=true refuses it instead.
-        logger.exception("Rate-limit check failed for %s", "guest" if caller.is_guest else "user")
+        logger.exception("Rate-limit or budget check failed for %s", "guest" if caller.is_guest else "user")
         rollback_quietly(db)
         if rate_limit_fail_closed():
             raise HTTPException(status_code=503, detail=RATE_LIMIT_UNAVAILABLE_DETAIL)
+    return None
+
+
+# Passage search mode: how many passages, and how much of each, to show.
+SEARCH_PASSAGES = 5
+EXCERPT_CHARS = 300
+# What a passage search is saved as in a signed-in user's chat history.
+SEARCH_ENTRY_TEXT = "Passage search (no AI answer)."
+SEARCH_FAILED_DETAIL = "Failed to search the document indexes. Please try again shortly."
+
+
+def excerpt(passage: str, limit: int = EXCERPT_CHARS) -> str:
+    """The start of a passage, without its heading lines, cut at a word."""
+    lines = [line for line in passage.splitlines()
+             if not line.lstrip().startswith(("#", "Scriptures:", "Source:"))]
+    flat = " ".join(" ".join(lines).split())
+    if len(flat) <= limit:
+        return flat
+    return flat[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+
+
+def passage_cards(documents: list[Document], limit: int = SEARCH_PASSAGES) -> list[PassageCard]:
+    """The first `limit` passages from different pages or sections, as cards."""
+    cards: list[PassageCard] = []
+    seen = set()
+    for document in documents:
+        source = describe_source(document)
+        if source in seen:
+            continue
+        seen.add(source)
+        link = source_link_for(source, document.metadata.get("title"), document.metadata.get("url"))
+        collection, _, title = link.label.partition(": ")
+        cards.append(PassageCard(id=source, label=collection, title=title or collection,
+                                 excerpt=excerpt(document.page_content), url=link.url))
+        if len(cards) == limit:
+            break
+    return cards
+
+
+async def search_passages(question: str, retriever: Retriever, caller: Caller) -> list[PassageCard]:
+    """Passage search: retrieval only (one embedding + BM25), no model call."""
+    try:
+        with spending("search", caller.identifier, caller.is_admin):
+            documents = await retriever.ainvoke(strip_leading_small_talk(question))
+    except Exception as exc:  # noqa: BLE001
+        if unavailable := openai_unavailable(exc):
+            log_openai_unavailable("passage search", unavailable)
+            raise HTTPException(status_code=503, detail=ASSISTANT_UNAVAILABLE_DETAIL) from exc
+        logger.error("Passage search failed for question=%r", question, exc_info=exc)
+        raise HTTPException(status_code=502, detail=SEARCH_FAILED_DETAIL) from exc
+    return passage_cards(list(documents))
+
+
+def record_search(db, caller: Caller, payload: QueryRequest, cards: list[PassageCard],
+                  notice: SearchNotice) -> QueryResponse:
+    """A passage search: not counted as a question, saved to a signed-in user's
+    history as a "search" entry, returned with their allowance."""
+    conversation_id = usage = None
+    if db is not None:
+        if not caller.is_guest:
+            try:
+                conversation_id = save_turn(
+                    db, caller.identifier, payload.conversation_id, payload.messages[-1].content,
+                    SEARCH_ENTRY_TEXT, [card.model_dump() for card in cards], kind="search",
+                )
+            except SQLAlchemyError:
+                rollback_quietly(db)
+                logger.exception("Failed to save the passage search")
+        try:
+            usage = get_usage(db, caller.identifier, is_guest=caller.is_guest, is_admin=caller.is_admin)
+        except SQLAlchemyError:
+            rollback_quietly(db)
+            logger.exception("Failed to read usage after a passage search")
+    logger.info("Passage search (%s): %d passages.", notice.reason, len(cards))
+    return QueryResponse(answer="", mode="search", passages=cards, notice=notice,
+                         conversation_id=conversation_id, usage=usage)
+
+
+def first_question(payload: QueryRequest) -> bool:
+    """The answer cache is for a conversation's first question only."""
+    return len(payload.messages) == 1
+
+
+def cached_answer(db, payload: QueryRequest) -> CachedAnswer | None:
+    if db is None or not first_question(payload):
         return None
-    return limit_reached_response(usage) if usage.remaining == 0 else None
+    try:
+        return answer_cache.find(db, strip_leading_small_talk(payload.messages[-1].content))
+    except SQLAlchemyError:
+        rollback_quietly(db)
+        logger.exception("Answer cache lookup failed")
+        return None
+
+
+def remember_answer(db, payload: QueryRequest, final: FinalAnswer) -> None:
+    """Cache a verified answer to a first question. Never raises."""
+    if db is None or not first_question(payload) or not final.verified:
+        return
+    try:
+        answer_cache.store(db, strip_leading_small_talk(payload.messages[-1].content), final.answer,
+                           final.sources, [link.model_dump() for link in final.links])
+    except SQLAlchemyError:
+        rollback_quietly(db)
+        logger.exception("Failed to cache the answer")
+
+
+def record_cached(db, caller: Caller, payload: QueryRequest, cached: CachedAnswer) -> QueryResponse:
+    """A cached answer: counted as a question like any answer, at no AI cost."""
+    logger.info("Answer cache hit for %r: no AI cost.", payload.messages[-1].content)
+    response = record_answer(db, caller, payload, cached.answer, list(cached.sources),
+                             [SourceLink(**link) for link in cached.source_links], verified=True)
+    response.cached = True
+    return response
+
+
+async def no_ai_answer(db, caller: Caller, payload: QueryRequest, retriever: Retriever,
+                       notice: SearchNotice | None) -> QueryResponse | None:
+    """The response when the caller doesn't get a fresh AI answer, else None.
+
+    Out of answers: a passage search. Otherwise a cached answer to the same
+    first question (free, so even when the budget is used up), or a passage
+    search when the budget is used up.
+    """
+    question = payload.messages[-1].content
+    if notice is not None and notice.reason in ("guest_limit", "user_limit"):
+        return record_search(db, caller, payload, await search_passages(question, retriever, caller), notice)
+    if cached := cached_answer(db, payload):
+        return record_cached(db, caller, payload, cached)
+    if notice is not None:
+        return record_search(db, caller, payload, await search_passages(question, retriever, caller), notice)
+    return None
 
 
 async def prepare_answer(
@@ -1564,7 +1741,7 @@ def log_query(db, caller: Caller) -> None:
 
 def record_answer(
     db, caller: Caller, payload: QueryRequest, answer: str, sources: list[str],
-    links: list[SourceLink] | None = None, verified: bool = False,
+    links: list[SourceLink] | None = None, verified: bool = False, check_failed: bool = False,
 ) -> QueryResponse:
     """Log the query, save the turn to the user's history, and build the
     response with their updated allowance. DB failures are logged, never
@@ -1589,7 +1766,7 @@ def record_answer(
             logger.exception("Failed to read usage after answering")
     return QueryResponse(
         answer=answer, sources=sources, source_links=links or [], conversation_id=conversation_id, usage=usage,
-        verified=verified,
+        verified=verified, check_failed=check_failed,
     )
 
 
@@ -1624,25 +1801,102 @@ async def query(
     browser. Guests can't be admins.
     """
     caller = resolve_caller(request, x_user_id, x_forwarded_for, x_user_role)
-    refusal = admit_question(payload, caller, db)
-    if refusal is not None:
-        return refusal
+    notice = admit_question(payload, caller, db)
+    if (instead := await no_ai_answer(db, caller, payload, retriever, notice)) is not None:
+        return instead
 
     question = payload.messages[-1].content
-    prepared = await prepare_answer(question, payload.messages[:-1], retriever, chat_model)
-    if prepared.fixed_answer is not None:
-        return record_answer(db, caller, payload, prepared.fixed_answer, prepared.sources, prepared.links)
+    with spending("answer", caller.identifier, caller.is_admin):
+        prepared = await prepare_answer(question, payload.messages[:-1], retriever, chat_model)
+        if prepared.fixed_answer is not None:
+            return record_answer(db, caller, payload, prepared.fixed_answer, prepared.sources, prepared.links)
 
+        try:
+            response = await chat_model.ainvoke(prepared.llm_messages)
+        except Exception as exc:  # noqa: BLE001
+            if unavailable := openai_unavailable(exc):
+                log_openai_unavailable("chat completion", unavailable)
+                raise HTTPException(status_code=503, detail=ASSISTANT_UNAVAILABLE_DETAIL) from exc
+            logger.error("Chat completion failed for question=%r", question, exc_info=exc)
+            raise HTTPException(status_code=502, detail=ANSWER_FAILED_DETAIL) from exc
+        final = await finalize_answer(str(response.content), prepared, claim_model)
+    remember_answer(db, payload, final)
+    return record_answer(db, caller, payload, final.answer, final.sources, final.links, final.verified,
+                         final.check_failed)
+
+
+class AdminUsage(BaseModel):
+    """GET /admin/usage: the AI budget and what used it (UTC days and months)."""
+
+    today_usd: float
+    month_usd: float
+    daily_budget_usd: float
+    monthly_budget_usd: float
+    budget_reached: str | None = Field(description='"daily", "monthly", or None while AI answers are on')
+    answers_today: int
+    answers_month: int
+    searches_today: int
+    searches_month: int
+    avg_usd_per_answer: float | None = Field(description="this month: answer spend / answers (cached ones cost $0)")
+    avg_usd_per_search: float | None
+    month_usd_by_purpose: dict[str, float]
+    day_resets_at: datetime
+    month_resets_at: datetime
+    days_until_month_reset: int
+
+
+def admin_usage_report(db, now: datetime | None = None) -> AdminUsage:
+    """Raises SQLAlchemyError if the database fails."""
+    now = now or datetime.now(timezone.utc)
+    budget = budget_status(db, now)
+    today, month = day_start(now), month_start(now)
+
+    def answers(since):
+        return db.query(UserQueryLog).filter(UserQueryLog.created_at >= since).count()
+
+    def searches(since):
+        return db.query(AiCostLog).filter(AiCostLog.created_at >= since, AiCostLog.purpose == "search",
+                                          AiCostLog.kind == "embedding").count()
+
+    by_purpose = {purpose: round(float(usd), 6) for purpose, usd in db.query(
+        AiCostLog.purpose, func.sum(AiCostLog.usd)).filter(AiCostLog.created_at >= month).group_by(AiCostLog.purpose)}
+    answers_month, searches_month = answers(month), searches(month)
+    return AdminUsage(
+        today_usd=round(budget.spent_today, 6), month_usd=round(budget.spent_month, 6),
+        daily_budget_usd=budget.daily_limit, monthly_budget_usd=budget.monthly_limit,
+        budget_reached=budget.reached,
+        answers_today=answers(today), answers_month=answers_month,
+        searches_today=searches(today), searches_month=searches_month,
+        avg_usd_per_answer=round(by_purpose.get("answer", 0.0) / answers_month, 6) if answers_month else None,
+        avg_usd_per_search=round(by_purpose.get("search", 0.0) / searches_month, 8) if searches_month else None,
+        month_usd_by_purpose=by_purpose,
+        day_resets_at=budget.day_resets_at, month_resets_at=budget.month_resets_at,
+        days_until_month_reset=(budget.month_resets_at.date() - now.astimezone(timezone.utc).date()).days,
+    )
+
+
+@app.get("/admin/usage", response_model=AdminUsage, dependencies=[Depends(verify_api_key)])
+@limiter.limit("30/minute")
+async def admin_usage(
+    request: Request,
+    x_user_id: str | None = Header(default="", alias="X-User-Id"),
+    x_forwarded_for: str | None = Header(default="", alias="X-Forwarded-For"),
+    x_user_role: str | None = Header(default="", alias="X-User-Role"),
+    db=Depends(get_db),
+) -> AdminUsage:
+    """Today's and this month's AI spend against the budget (budget.py), the
+    questions answered and passage searches, and when the budget resets.
+    Admins only: APP_API_KEY plus X-User-Role: admin with a user id."""
+    caller = resolve_caller(request, x_user_id, x_forwarded_for, x_user_role)
+    if not caller.is_admin:
+        raise HTTPException(status_code=403, detail="Admins only.")
+    if db is None:
+        raise HTTPException(status_code=409, detail="No database: costs aren't logged.")
     try:
-        response = await chat_model.ainvoke(prepared.llm_messages)
-    except Exception as exc:  # noqa: BLE001
-        if unavailable := openai_unavailable(exc):
-            log_openai_unavailable("chat completion", unavailable)
-            raise HTTPException(status_code=503, detail=ASSISTANT_UNAVAILABLE_DETAIL) from exc
-        logger.error("Chat completion failed for question=%r", question, exc_info=exc)
-        raise HTTPException(status_code=502, detail=ANSWER_FAILED_DETAIL) from exc
-    final = await finalize_answer(str(response.content), prepared, claim_model)
-    return record_answer(db, caller, payload, final.answer, final.sources, final.links, final.verified)
+        return admin_usage_report(db)
+    except SQLAlchemyError as exc:
+        rollback_quietly(db)
+        raise HTTPException(status_code=503, detail="Usage is unavailable right now.") from exc
 
 
 @app.post("/admin/reindex", status_code=202, dependencies=[Depends(verify_api_key)])
@@ -1731,13 +1985,17 @@ async def query_stream(
     """
     started = time.perf_counter()
     caller = resolve_caller(request, x_user_id, x_forwarded_for, x_user_role)
-    refusal = admit_question(payload, caller, db)
-    if refusal is not None:
-        return refusal
+    notice = admit_question(payload, caller, db)
+    # Passage searches and cached answers come back whole, as plain JSON.
+    if (instead := await no_ai_answer(db, caller, payload, retriever, notice)) is not None:
+        return instead
 
     question = payload.messages[-1].content
 
     async def events():
+        # This generator runs in the request's own task, so the spending
+        # context (costs.py) set here covers everything below.
+        costs.set_spending("answer", caller.identifier, caller.is_admin)
         yield SSE_KEEPALIVE
         preparing = asyncio.create_task(prepare_answer(question, payload.messages[:-1], retriever, chat_model))
         try:
@@ -1803,7 +2061,9 @@ async def query_stream(
                 log_query(db, caller)
 
         final = await finalize_answer("".join(parts), prepared, claim_model)
-        response = record_answer(db, caller, payload, final.answer, final.sources, final.links, final.verified)
+        remember_answer(db, payload, final)
+        response = record_answer(db, caller, payload, final.answer, final.sources, final.links, final.verified,
+                                 final.check_failed)
         yield sse_event("done", response.model_dump(mode="json"))
 
     return StreamingResponse(

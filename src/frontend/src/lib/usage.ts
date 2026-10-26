@@ -102,8 +102,72 @@ export function usageLabel(usage: Usage | null, now?: Date, locale?: string, tim
     : "No questions left";
 }
 
-// A signed-out visitor who has used their free question should get the
-// sign-in modal instead of a request that's bound to be refused.
-export function shouldPromptSignIn(usage: Usage | null, isSignedIn: boolean): boolean {
-  return !isSignedIn && !!usage?.is_guest && usage.remaining === 0;
+// Passage search mode: no AI answer (out of answers, or the AI budget is
+// used up), just the most relevant passages. Mirrors PassageCard and
+// SearchNotice in src/backend/main.py.
+export type SearchReason = "guest_limit" | "user_limit" | "daily_budget" | "monthly_budget";
+
+export interface SearchNotice {
+  reason: SearchReason;
+  resets_at: string | null;
+}
+
+export interface PassageCard {
+  id: string;
+  label: string;
+  title: string;
+  excerpt: string;
+  url: string | null;
+}
+
+// Shown under an answer whose claim check couldn't run.
+export const NOT_VERIFIED_NOTE = "Not fully verified, please check the sources";
+
+const PASSAGES_FOLLOW = "Meanwhile, here are the most relevant passages for your question.";
+
+// "November 1" in the viewer's time zone.
+export function formatResetDate(resetAt: string, locale?: string, timeZone?: string): string {
+  return new Date(resetAt).toLocaleDateString(locale, { timeZone, month: "long", day: "numeric" });
+}
+
+// The banner above passage search results.
+export function searchNoticeMessage(
+  notice: SearchNotice | null | undefined,
+  now?: Date,
+  locale?: string,
+  timeZone?: string
+): string {
+  switch (notice?.reason) {
+    case "guest_limit":
+      return "Sign in for 7 AI answers a day, or keep searching the sources below.";
+    case "user_limit":
+      return notice.resets_at
+        ? `You've used your 7 AI answers for today (resets at ${formatResetTime(
+            notice.resets_at,
+            now,
+            locale,
+            timeZone
+          )}). You can still search the sources below.`
+        : "You've used your 7 AI answers for today. You can still search the sources below.";
+    case "monthly_budget":
+      return notice.resets_at
+        ? `This free study tool has used its AI budget for this month. AI answers return on ${formatResetDate(
+            notice.resets_at,
+            locale,
+            timeZone
+          )}. ${PASSAGES_FOLLOW}`
+        : `This free study tool has used its AI budget for this month. ${PASSAGES_FOLLOW}`;
+    case "daily_budget":
+      return notice.resets_at
+        ? `This free study tool has used today's AI budget. AI answers return at ${formatResetTime(
+            notice.resets_at,
+            now,
+            locale,
+            timeZone
+          )}. ${PASSAGES_FOLLOW}`
+        : `This free study tool has used today's AI budget. ${PASSAGES_FOLLOW}`;
+    default:
+      // A saved search reopened later: the reason isn't kept.
+      return "AI answers weren't available for this question. Here are the most relevant passages.";
+  }
 }

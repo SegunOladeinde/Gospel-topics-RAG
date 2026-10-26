@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth, useClerk } from "@clerk/nextjs";
 import type { ConversationSummary, Message, SourceLink } from "../types";
 import {
-    shouldPromptSignIn,
     toChatError,
     trimForRequest,
     type ChatError,
+    type PassageCard,
+    type SearchNotice,
     type Usage,
 } from "@/lib/usage";
 import { createSseParser } from "@/lib/sse";
@@ -22,6 +23,10 @@ interface QueryDone {
     conversation_id?: string | null;
     usage?: Usage | null;
     verified?: boolean;
+    check_failed?: boolean;
+    mode?: "answer" | "search";
+    passages?: PassageCard[];
+    notice?: SearchNotice | null;
 }
 
 interface StoredMessage {
@@ -30,6 +35,8 @@ interface StoredMessage {
     sources: string[];
     source_links: SourceLink[];
     verified?: boolean;
+    kind?: "answer" | "search";
+    passages?: PassageCard[];
 }
 
 function makeTitle(question: string): string {
@@ -151,6 +158,7 @@ export function useChat() {
                 sources: m.sources,
                 sourceLinks: m.source_links,
                 verified: m.verified ?? false,
+                ...(m.kind === "search" ? { kind: "search" as const, passages: m.passages ?? [], content: "" } : {}),
             }));
             setChatCache((prev) => ({ ...prev, [id]: loaded }));
             // Only show it if the user hasn't moved on to another chat meanwhile.
@@ -217,13 +225,8 @@ export function useChat() {
 
     const sendQuestion = async (question: string) => {
         if (!question.trim() || isLoading || isLoadingConversation) return;
-
-        // A guest who has used their free question gets the sign-in modal
-        // straight away instead of a request that's bound to be refused.
-        if (shouldPromptSignIn(usage, !!isSignedIn)) {
-            openSignIn();
-            return;
-        }
+        // Out of AI answers (or the AI budget is used up), questions still go
+        // through: the backend answers with a passage search instead.
 
         const askedIn = activeIdRef.current;
         const savedChat = conversations.some((c) => c.id === askedIn && c.saved);
@@ -299,12 +302,17 @@ export function useChat() {
             }
 
             const data = result.done;
-            const finalMessages = withAnswer({
-                content: data.answer || answer || "No answer was returned.",
-                sources: data.sources ?? [],
-                sourceLinks: data.source_links,
-                verified: data.verified ?? false,
-            });
+            const finalMessages = withAnswer(
+                data.mode === "search"
+                    ? { content: "", kind: "search", passages: data.passages ?? [], notice: data.notice ?? null }
+                    : {
+                          content: data.answer || answer || "No answer was returned.",
+                          sources: data.sources ?? [],
+                          sourceLinks: data.source_links,
+                          verified: data.verified ?? false,
+                          checkFailed: data.check_failed ?? false,
+                      }
+            );
             if (data.usage !== undefined) setUsage(data.usage);
 
             // The backend returns the saved conversation's id for signed-in
