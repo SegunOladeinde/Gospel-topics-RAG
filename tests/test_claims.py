@@ -88,6 +88,28 @@ async def test_mostly_unsupported_answer_becomes_the_not_found_reply():
 
 
 @pytest.mark.anyio
+async def test_answer_kept_when_its_unsupported_claims_have_supported_rewrites():
+    # bom-brother-of-jared: two of three sentences went beyond the passages,
+    # but both could be narrowed to what they say, so it isn't a decline.
+    answer = "The brother of Jared saw the Lord when He touched the stones. He asked the Lord to touch them. " \
+             "It was a vision of Him."
+    checker = FakeChecker(verdicts((1, "U", "The brother of Jared saw the Lord."), (2, "S", ""),
+                                   (3, "U", "He received a vision of the Lord.")))
+    check = await check_claims(answer, PASSAGES, checker, suggestion="Topical Guide: Stone")
+    assert not check.declined and not check.verified
+    assert check.answer == "The brother of Jared saw the Lord. He asked the Lord to touch them. " \
+                           "He received a vision of the Lord."
+
+
+@pytest.mark.anyio
+async def test_answer_with_nothing_supported_as_written_is_still_declined():
+    answer = "Lagos has 15 million people. It is the largest city in Nigeria."
+    checker = FakeChecker(verdicts((1, "U", "Lagos is mentioned."), (2, "U", "")))
+    check = await check_claims(answer, PASSAGES, checker)
+    assert check.declined and check.answer == NOT_FOUND
+
+
+@pytest.mark.anyio
 async def test_a_failed_or_slow_check_leaves_the_answer_unverified(monkeypatch):
     answer = "Emma married Joseph in 1827."
     failed = await check_claims(answer, PASSAGES, FakeChecker(error=RuntimeError("down")))
