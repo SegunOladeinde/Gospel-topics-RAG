@@ -12,8 +12,10 @@ answer next to the passages the answer drew on, and labels it:
        when nothing in it is
 
 Unsupported sentences are replaced or removed (each change logged). When
-more than half the claims are unsupported, the whole answer is replaced by
-the "couldn't find this" reply. An answer whose claims all passed is marked
+more than half the claims had to be removed outright (nothing in them is
+supported), or no claim was supported as written, the whole answer is
+replaced by the "couldn't find this" reply. A sentence narrowed to what the
+passages say doesn't count against the answer: the passages do answer it. An answer whose claims all passed is marked
 verified, which the UI shows as "Verified against sources".
 
 The check never blocks an answer: if the call fails or times out, the
@@ -159,11 +161,13 @@ async def check_claims(answer: str, passages: list[str], model, suggestion: str 
         result.changes.append(ClaimChange(sentence, replacement))
         logger.info("Unsupported claim %s: %r -> %r", "rewritten" if replacement else "removed", sentence, replacement)
 
-    if result.unsupported > (result.supported + result.unsupported) / 2:
+    removed = sum(1 for change in result.changes if not change.replacement)
+    claims = result.supported + result.unsupported
+    if removed > claims / 2 or (claims and not result.supported):
         result.declined = True
         result.answer = not_found_reply(suggestion)
-        logger.info("Most claims unsupported (%d of %d): answer replaced by the not-found reply.",
-                    result.unsupported, result.supported + result.unsupported)
+        logger.info("Answer replaced by the not-found reply: %d of %d claims removed, %d supported as written.",
+                    removed, claims, result.supported)
         return result
     text = answer
     for start, end, replacement in sorted(edits, reverse=True):
