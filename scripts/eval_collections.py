@@ -218,9 +218,19 @@ JUDGE_MODEL = "gpt-4o"
 MINI_USD_PER_MILLION = (0.15, 0.60)  # gpt-4o-mini input, output
 
 
+# The app's claim-check timeout is for gpt-4o-mini inline; the larger judge,
+# with many calls at once, needs longer or it times out and judges nothing.
+JUDGE_TIMEOUT_SECONDS = 60.0
+JUDGE_CONCURRENCY = 6
+
+
 async def faithfulness(answers: dict, judge) -> dict:
     """Per answer: claims the judge finds supported by the shown sources' passages."""
+    from unittest.mock import patch
+
     from src.backend.claims import check_claims
+
+    limit = asyncio.Semaphore(JUDGE_CONCURRENCY)
 
     async def one(qid, a):
         # Labelled like the app's own check, so "Gospel Topics explains..." can be judged too.
@@ -228,11 +238,15 @@ async def faithfulness(answers: dict, judge) -> dict:
                           for p in a["passages"] if p["source"] in a["shown_sources"]]
         if not shown_passages:
             return qid, None
-        check = await check_claims(a["answer"], shown_passages, judge)
+        async with limit:
+            check = await check_claims(a["answer"], shown_passages, judge)
+        if not check.checked:
+            print(f"  judge failed on {qid}", flush=True)
         return qid, {"supported": check.supported, "unsupported": check.unsupported, "checked": check.checked,
                      "unsupported_sentences": [c.sentence for c in check.changes]}
 
-    results = await asyncio.gather(*(one(qid, a) for qid, a in answers.items()))
+    with patch("src.backend.claims.CHECK_TIMEOUT_SECONDS", JUDGE_TIMEOUT_SECONDS):
+        results = await asyncio.gather(*(one(qid, a) for qid, a in answers.items()))
     return {qid: r for qid, r in results if r is not None}
 
 
@@ -244,7 +258,8 @@ async def grounding_report(before: dict, after: dict, items: list[dict]) -> dict
         s = sum(r["supported"] for r in rows.values())
         u = sum(r["unsupported"] for r in rows.values())
         return {"supported_claims": f"{s}/{s + u}", "percent": round(100 * s / (s + u), 1) if s + u else None,
-                "answers_fully_supported": sum(1 for r in rows.values() if r["checked"] and not r["unsupported"])}
+                "answers_fully_supported": sum(1 for r in rows.values() if r["checked"] and not r["unsupported"]),
+                "judge_failed": sum(1 for r in rows.values() if not r["checked"])}
 
     print(f"\n{'question':<36}{'faithful before':>16}{'faithful after':>16}  verified")
     for item in items:
@@ -267,7 +282,8 @@ async def grounding_report(before: dict, after: dict, items: list[dict]) -> dict
     cost = [(c["input_tokens"] * MINI_USD_PER_MILLION[0] + c["output_tokens"] * MINI_USD_PER_MILLION[1]) / 1e6
             for c in checks]
     summary = {
-        "faithfulness": {"before": pooled(fb), "after": pooled(fa), "judge": JUDGE_MODEL},
+        "faithfulness": {"before": pooled(fb), "after": pooled(fa), "judge": JUDGE_MODEL,
+                         "per_question": {"before": fb, "after": fa}},
         "declines": {"before": f"{sum(d['declined_before'] for d in declines.values())}/{len(declines)}",
                      "after": f"{sum(d['declined_after'] for d in declines.values())}/{len(declines)}",
                      "per_question": declines},
