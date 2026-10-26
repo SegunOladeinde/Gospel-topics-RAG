@@ -379,6 +379,14 @@ def bm25_refresh_seconds() -> float:
 STUDY_MAX_PASSAGES = 2
 STUDY_MIN_SIMILARITY = 0.60
 STUDY_RELATIVE_TO_CORE = True
+# When no core passage reaches STUDY_MIN_SIMILARITY, the study floor drops to
+# this, and the study group's best keyword hit joins if it's at least
+# STUDY_WEAK_CORE_KEYWORD_MIN similar. Chosen over a cap of 3, a lower floor
+# alone, or always adding the keyword hit (tested on every eval question):
+# the only option with no question worse, and it finds the manual section
+# for "What did the brother of Jared see when the Lord touched the stones?".
+STUDY_WEAK_CORE_FLOOR = 0.53
+STUDY_WEAK_CORE_KEYWORD_MIN = 0.50
 
 
 def collection_groups() -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -420,7 +428,8 @@ def build_pgvector_bm25(
     if not core or not study:
         return make(None)
     return GroupedRetriever(make(core), make(study), max_added=max_added, min_similarity=min_added_similarity,
-                            relative_to_core=STUDY_RELATIVE_TO_CORE)
+                            relative_to_core=STUDY_RELATIVE_TO_CORE, weak_core_floor=STUDY_WEAK_CORE_FLOOR,
+                            weak_core_keyword_min_similarity=STUDY_WEAK_CORE_KEYWORD_MIN)
 
 
 def keyword_drop_phrases() -> tuple[str, ...]:
