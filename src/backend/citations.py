@@ -8,10 +8,12 @@ finished answer, so only the sources actually used are shown and saved.
 check_references() then checks every scripture reference in the answer
 (e.g. "Alma 32:27") against the passages:
 - verified when a passage cites it (a range like "Alma 32:27–43" covers
-  "Alma 32:28"). When the sentence quotes a passage, the reference must be
-  the one that passage gives next to the quotation: "Alma 32:21" isn't
-  verified for a quotation of Alma 32:27 just because Alma 32:21 is
-  mentioned somewhere else.
+  "Alma 32:28") next to what the sentence says: a verse is only attached to
+  a statement when one passage gives both, close together. When the sentence
+  quotes a passage, the reference must be the one that passage gives next to
+  the quotation: "Alma 32:21" isn't verified for a quotation of Alma 32:27
+  just because Alma 32:21 is mentioned somewhere else, even in the same
+  passage (e.g. in its notes).
 - otherwise corrected to the reference the passage shows for that quotation
   or wording, narrowed to the chapter when only the chapter is supported
   ("Alma 32"), or removed. Every change is logged.
@@ -139,7 +141,10 @@ _STOPWORDS = set("""
     other ought ours over same should some such than that their theirs them then there these
     they this those through under until very were what when where which while whom will with
     would your yours lord jesus christ shall unto thee thou""".split())
-_NEARBY = 400  # characters around a quotation in which its reference is looked for
+_NEARBY = 400  # characters around a quotation or reference in which the other is looked for
+# A verse's surroundings in a passage must share a content word (by its stem,
+# so "promise" matches "promises") with the statement it's attached to.
+_STEM = 5
 # Text just before a reference that makes it a source's name, e.g. "(Institute Manual (Book of Mormon): ".
 _SOURCE_TITLE = re.compile(r"Institute Manual(?: \([^)]*\))?:\s*$")
 
@@ -220,7 +225,8 @@ def _claim(answer: str, reference: Reference) -> str:
     in ("In Alma 32:21, Alma teaches ..."), or, for a reference standing on its
     own after a sentence ("... hearts. (Alma 32:21)"), the one before."""
     before, after = answer[: reference.start], answer[reference.end:]
-    boundaries = [m.end() for m in re.finditer(r"[.!?]\s+", before)]
+    # A sentence ends before a capital, quote or bracket, so not at "Morm. 8:14".
+    boundaries = [m.end() for m in re.finditer(r"[.!?][”\"')]*\s+(?=[A-Z“\"(])", before)]
     start = boundaries[-1] if boundaries else 0
     following = re.search(r"[.!?](\s|$)", after)
     end = reference.end + (following.end() if following else len(after))
@@ -305,24 +311,28 @@ def check_references(answer: str, passages: list[str]) -> ReferenceCheck:
                 result.supporting.add(j)
                 continue
             supporting = [(j, ref) for j, ref in supporting if needle in normalised[j]]
-            if not supporting:
+            if reference.verses is not None or not supporting:  # a chapter may be named anywhere
                 edits.append(_fallback(reference, evidence,
                                        f'the passage quoting "{needle}" gives no reference next to it'))
                 continue
 
+        # A verse must be next to what the sentence says about it in its passage.
+        words = _content_words(claim)
+        if reference.verses is not None and words:
+            stems = {w[:_STEM] for w in words}
+            supporting = [(i, ref) for i, ref in supporting
+                          if stems & {w[:_STEM] for w in _near(passages[i], ref)}]
         if supporting:
             result.verified += 1
             result.supporting.update(i for i, _ in supporting)
             continue
 
         # Not found: is the same wording next to another verse of this chapter?
-        words = _content_words(claim)
         best_score, best = 0, None
         for i, ref in evidence:
             if ref.book != reference.book or ref.chapter != reference.chapter or ref.verses is None:
                 continue
-            window = passages[i][max(0, ref.start - _NEARBY): ref.end + _NEARBY]
-            score = len(words & _content_words(window))
+            score = len(words & _near(passages[i], ref))
             if score > best_score:
                 best_score, best = score, (i, ref)
         if best and best_score >= 3:
@@ -341,6 +351,11 @@ def check_references(answer: str, passages: list[str]) -> ReferenceCheck:
         logger.info("Reference %s -> %s (%s)", reference.text, replacement or "removed", reason)
     result.corrections.reverse()  # in reading order
     return result
+
+
+def _near(passage: str, reference: Reference) -> set[str]:
+    """The content words of a passage around one of its references."""
+    return _content_words(passage[max(0, reference.start - _NEARBY): reference.end + _NEARBY])
 
 
 def _book_words(reference: Reference) -> tuple[str, ...]:
