@@ -63,6 +63,20 @@ a sentence that, read with the sentences before it, presents a different thing a
 the answer is about (in an answer about the 16 stones, "Additionally, these two stones will be
 given unto thee" when no passage says those two are among the 16): U, fix "".
 
+These are U too, even when the rest of the sentence is supported:
+- Added interpretation or purpose: "...(Ether 3:24), indicating their divine purpose in revealing
+  truth" when the passage only quotes the verse. Fix: drop the added part.
+- Extra details: "...interactions with the Lord and the preparation of the Jaredite people" when
+  no passage mentions the preparation. Fix: drop the extra detail.
+- Two distinct things linked when no ONE passage links them: "the Urim and Thummim, which
+  included interpreters", "the seer stone was the Urim and Thummim". Fix: what one passage says.
+- A scripture reference attached to an idea its passage doesn't pair it with: "the desire to
+  believe lets the word take root (Alma 32:21)" when the passage gives Alma 32:21 for something
+  else. Fix: drop the reference.
+- A step past the passage: "pray to know the truth of the Book of Mormon" when the passage says
+  "ask God ... if these things are not true". Fix: the passage's own wording.
+- A summing-up conclusion no passage draws ("In summary, faith is an active principle that...").
+
 For each U sentence, give "fix": the sentence rewritten to state only what the passages support,
 keeping its wording and tone as far as possible, or "" if nothing in it is supported.
 Each passage starts with its source's name. Naming a listed source ("Gospel Topics explains",

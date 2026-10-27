@@ -57,10 +57,28 @@ def test_references_are_found_in_every_form():
 
 
 def test_a_reference_the_passages_give_is_verified():
-    check = check_references("Faith is a hope in things not seen (Alma 32:28).",
+    check = check_references("Experimenting on the word brings conversion (Alma 32:28).",
                              ["Experimenting on the word (Alma 32:27–43) brings conversion."])
     assert (check.verified, check.total, check.corrections, check.supporting) == (1, 1, [], {0})
-    assert check.answer == "Faith is a hope in things not seen (Alma 32:28)."
+    assert check.answer == "Experimenting on the word brings conversion (Alma 32:28)."
+
+
+def test_a_verse_is_only_attached_to_what_its_passage_says_next_to_it():
+    # The passage cites Alma 32:27–43, but for something else: only the chapter holds.
+    check = check_references("Faith is a hope in things not seen (Alma 32:28).",
+                             ["Experimenting on the word (Alma 32:27–43) brings conversion."])
+    assert check.answer == "Faith is a hope in things not seen (Alma 32)."
+    assert check.verified == 0
+
+
+def test_desire_to_believe_is_not_cited_as_alma_32_21_from_a_passages_notes():
+    # The eval's failure: the passage quoting "desire to believe" gives Alma
+    # 32:21 only in its notes, far from the quotation (Alma 32:21 is about
+    # faith not being a perfect knowledge).
+    notes = GOSPEL_TOPICS + " This will strengthen our faith." + " " * 500 + "Notes\n\nHebrews 11:1 .\n\nAlma 32:21 ."
+    check = check_references(ANSWER, [notes, MANUAL])
+    assert "Alma 32:21" not in check.answer
+    assert check.answer.endswith("(Alma 32).")
 
 
 def test_alma_32_quotation_is_corrected_to_the_verse_its_passage_gives(caplog):
