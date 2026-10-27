@@ -1,0 +1,22 @@
+# Things answers tend to mix up. An answer that mentions both sides of a pair
+# has its claims checked by the larger model (CLAIM_ESCALATION_MODEL), which
+# is better at catching a link between the two that no single passage makes.
+# Phrases are matched case-insensitively as whole words; add a pair by adding
+# an entry.
+pairs:
+  - name: the 16 stones / the interpreters
+    a: ["sixteen stones", "16 stones", "touched the stones", "touched these stones", "molten out of the rock",
+        "brother of Jared"]
+    b: ["interpreters", "Urim and Thummim", "two stones", "Ether 3:23", "Ether 3:24", "magnify to the eyes"]
+  - name: the seer stone / the Urim and Thummim
+    a: ["seer stone", "seer stones", "seerstone"]
+    b: ["Urim and Thummim", "interpreters", "spectacles"]
+  - name: the Father / the Son
+    a: ["Elohim", "God the Father", "Heavenly Father", "the Eternal Father"]
+    b: ["Jehovah", "the Son of God", "Only Begotten", "the Son"]
+  - name: Nephi son of Lehi / later Nephis
+    a: ["son of Lehi", "Lehi's son", "1 Nephi", "2 Nephi", "Laban"]
+    b: ["son of Helaman", "Nephi the son of Nephi", "3 Nephi", "4 Nephi", "Nephi the disciple", "Nephi and Lehi", "twelve disciples"]
+  - name: Moroni the prophet and angel / Captain Moroni
+    a: ["angel Moroni", "son of Mormon", "Mormon's son", "Book of Moroni", "Moroni appeared", "Moroni 10", "hill Cumorah"]
+    b: ["Captain Moroni", "chief captain", "title of liberty", "Amalickiah"]

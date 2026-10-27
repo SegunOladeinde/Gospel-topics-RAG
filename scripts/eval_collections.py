@@ -104,7 +104,7 @@ class Capturing:
         return self.last
 
 
-async def answer(item: dict, retriever: Capturing, chat, claim_model=None) -> dict:
+async def answer(item: dict, retriever: Capturing, chat, claim_model=None, escalation_model=None) -> dict:
     backend._INTENT_CACHE.clear()
     retriever.last = []
     spent_before, started = costs.spent(), time.perf_counter()
@@ -120,7 +120,10 @@ async def answer(item: dict, retriever: Capturing, chat, claim_model=None) -> di
         finalize = getattr(backend, "finalize_answer", None)  # absent before the answer-accuracy change
         if finalize:
             params = inspect.signature(finalize).parameters
-            final = finalize(raw, prepared, claim_model or chat) if len(params) > 2 else finalize(raw, prepared)
+            if len(params) > 3:
+                final = finalize(raw, prepared, claim_model or chat, escalation_model)
+            else:
+                final = finalize(raw, prepared, claim_model or chat) if len(params) > 2 else finalize(raw, prepared)
             if inspect.isawaitable(final):
                 final = await final
             text, shown = final.answer, final.sources
@@ -132,6 +135,7 @@ async def answer(item: dict, retriever: Capturing, chat, claim_model=None) -> di
                 claim_check = {key: getattr(claims, key) for key in (
                     "checked", "supported", "unsupported", "declined", "seconds", "input_tokens", "output_tokens")}
                 claim_check["changes"] = [vars(c) for c in claims.changes]
+                claim_check["escalated"] = getattr(final, "escalated", [])
     manual_refs = set()
     for doc in retriever.last if prepared.sources else []:
         if doc.metadata.get("source", "").startswith("institute_"):
@@ -161,6 +165,25 @@ async def answer(item: dict, retriever: Capturing, chat, claim_model=None) -> di
     if item.get("cites"):
         result["cites_expected"] = any(c in text.replace("Doctrine and Covenants", "D&C") for c in item["cites"])
     return result
+
+
+def cost_report(answers: dict, items: list[dict]) -> dict:
+    """Measured USD per answer (routing, answer, claim checks), and the share
+    of claim checks escalated to the larger model."""
+    answered = [answers[i["id"]] for i in items
+                if i["id"] in answers and i["kind"] != "chitchat" and i.get("expect") != "decline"]
+    usd = sorted(a["usd"] for a in answered if "usd" in a)
+    checks = [a["claim_check"] for a in answered if a.get("claim_check")]
+    escalated = [c for c in checks if c.get("escalated")]
+    report = {
+        "answers": len(usd),
+        "usd_per_answer": round(sum(usd) / len(usd), 6) if usd else None,
+        "usd_max": usd[-1] if usd else None,
+        "answers_per_day_for_0.10": int(0.10 / (sum(usd) / len(usd))) if usd and sum(usd) else None,
+        "escalated": f"{len(escalated)}/{len(checks)}",
+    }
+    print(json.dumps(report))
+    return report
 
 
 def accuracy(answers: dict, items: list[dict]) -> dict:
@@ -220,6 +243,36 @@ def accuracy_report(before: dict, after: dict, items: list[dict]) -> dict:
 # (claims.check_claims): gpt-4o-mini on every answer, and the larger gpt-4o on
 # the hardest questions only, to keep evals within the AI budget. Eval only:
 # the app never calls the judges.
+#
+# The judge has its own fixed prompt, the claim check's as of the budget eval
+# (eval/budget_final.json), so changing the app's check prompt doesn't move
+# the scores: runs stay comparable.
+JUDGE_PROMPT = """You check an answer about Latter-day Saint teachings against the reference passages it was based on.
+
+For each numbered sentence of the answer, decide:
+S - supported: every fact in it (names, dates, numbers, places, events, quotations, scripture
+    references, teachings) is stated in the passages or follows directly from them.
+N - no factual claim: a greeting, thanks, transition, encouragement, an invitation to pray or
+    ponder, a reminder that personal prayer and the Holy Spirit witness truth, a note that this
+    is not an official Church resource, a suggested question, or a statement that the sources
+    don't cover something.
+U - unsupported: anything in it is not in the passages, or goes beyond or contradicts them.
+
+Links between things: when a sentence says two distinct things are the same, or connects them
+("the stones were the Urim and Thummim", "the seer stone was used to translate the plates", "X
+was given as Y"), that link must be stated in ONE passage. If one passage mentions the first thing
+and another the second, and none connects them, the sentence is U even if each part is supported:
+fix it by dropping the link and keeping what a single passage says about each. The same goes for
+a sentence that, read with the sentences before it, presents a different thing as part of what
+the answer is about (in an answer about the 16 stones, "Additionally, these two stones will be
+given unto thee" when no passage says those two are among the 16): U, fix "".
+
+For each U sentence, give "fix": the sentence rewritten to state only what the passages support,
+keeping its wording and tone as far as possible, or "" if nothing in it is supported.
+Each passage starts with its source's name. Naming a listed source ("Gospel Topics explains",
+"(Institute Manual: 1 Nephi 4:10)") is fine and never makes a sentence U; keep such names in fixes.
+Judge only against the passages, never against your own knowledge."""
+
 JUDGE_MODEL = "gpt-4o-mini"
 HARD_JUDGE_MODEL = "gpt-4o"
 HARD_QUESTIONS = (
@@ -257,7 +310,7 @@ async def faithfulness(answers: dict, judge) -> dict:
         if not shown_passages:
             return qid, None
         async with limit:
-            check = await check_claims(a["answer"], shown_passages, judge)
+            check = await check_claims(a["answer"], shown_passages, judge, prompt=JUDGE_PROMPT)
         if not check.checked:
             print(f"  judge failed on {qid}", flush=True)
         return qid, {"supported": check.supported, "unsupported": check.unsupported, "checked": check.checked,
@@ -321,7 +374,7 @@ async def grounding_report(before: dict, after: dict, items: list[dict], judge_m
     over = [q for q in answerable if is_decline(after[q]["answer"])]
     checks = [a["claim_check"] for a in after.values() if a.get("claim_check") and a["claim_check"]["checked"]]
     seconds = sorted(c["seconds"] for c in checks)
-    claim_model = backend.claim_check_model()
+    claim_model = backend.claim_check_model() if hasattr(backend, "claim_check_model") else CHAT_MODEL
     cost = [costs.estimate_usd(claim_model, c["input_tokens"], c["output_tokens"]) for c in checks]
     summary = {
         "faithfulness": {"before": pooled(fb), "after": pooled(fa), "judge": judge_model,
@@ -497,9 +550,11 @@ async def main() -> None:
 
     if args.answers:
         # As the app answers and checks claims, with every call logged as eval spend.
-        chat = ChatOpenAI(model=CHAT_MODEL, temperature=0, max_tokens=backend.ANSWER_MAX_TOKENS,
+        chat = ChatOpenAI(model=CHAT_MODEL, temperature=0, max_tokens=getattr(backend, "ANSWER_MAX_TOKENS", None),
                           callbacks=[costs.CostCallback(CHAT_MODEL)])
-        claim_model = judged_model(backend.claim_check_model())
+        claim_model = judged_model(backend.claim_check_model()) if hasattr(backend, "claim_check_model") else None
+        escalation = getattr(backend, "claim_escalation_model", lambda: None)()
+        escalation_model = judged_model(escalation) if escalation else None
         live = Capturing(retriever)
         # Each answer is appended to a .jsonl beside the output as it's made, so a
         # run that's stopped part way resumes there without paying for them again.
@@ -517,19 +572,22 @@ async def main() -> None:
                     continue
                 if costs.spent() >= args.max_usd:
                     sys.exit(f"Stopped: spent ${costs.spent():.4f}, over --max-usd ${args.max_usd:.2f}.")
-                a = await answer(item, live, chat, claim_model)
+                a = await answer(item, live, chat, claim_model, escalation_model)
                 out.write(json.dumps({"id": item["id"], "answer": a}, ensure_ascii=False) + "\n")
                 out.flush()
                 done[item["id"]] = a
                 print(f"  answered {item['id']:<36} ${a['usd']:.5f} {a['seconds']:>5.1f}s "
                       f"cites expected: {a.get('cites_expected', '-')!s:<5}", flush=True)
         result["answers"] = {i["id"]: done[i["id"]] for i in items if i["id"] in done}
+        result["cost"] = cost_report(result["answers"], items)
 
     if args.faithfulness_compare and "answers" in result:
         earlier = json.loads(args.faithfulness_compare.read_text(encoding="utf-8"))["answers"]
         result["accuracy"] = accuracy_report(earlier, result["answers"], items)
         result["grounding"] = await grounding_report(earlier, result["answers"], items, args.judge_model)
         result["hard_questions"] = await hard_questions_report(result["answers"], items, args.hard_judge_model)
+        print("(the earlier run:)")
+        result["hard_questions_before"] = await hard_questions_report(earlier, items, args.hard_judge_model)
     if args.human_review and "answers" in result:
         export_human_review(args.human_review, result["answers"], items)
 

@@ -204,3 +204,44 @@ async def test_the_checker_is_told_a_link_must_come_from_one_passage():
     await check_claims("Emma married Joseph Smith in 1827.", PASSAGES, checker)
     system = checker.calls[0][0][1]
     assert "must be stated in ONE passage" in system and "dropping the link" in system
+
+
+@pytest.mark.anyio
+async def test_answers_mentioning_both_of_two_confusable_things_get_the_larger_checker(caplog):
+    docs = [Document(page_content="Joseph used a seer stone. The interpreters were called the Urim and Thummim.",
+                     metadata={"source": "church_history_topics", "topic": "seer-stones"})]
+    prepared = backend.PreparedAnswer(intent="RAG_NEW_TOPIC", sources=[], documents=docs)
+    small, large = FakeChecker(verdicts((1, "S", ""))), FakeChecker(verdicts((1, "S", "")))
+
+    with caplog.at_level(logging.INFO):
+        final = await backend.finalize_answer("The seer stone was the Urim and Thummim.\nUSED: [1]",
+                                              prepared, small, large)
+    assert (len(small.calls), len(large.calls)) == (0, 1)
+    assert final.escalated == ["the seer stone / the Urim and Thummim"]
+    assert "Claims checked with the larger model" in caplog.text
+
+    final = await backend.finalize_answer("Joseph used a seer stone.\nUSED: [1]", prepared, small, large)
+    assert (len(small.calls), len(large.calls), final.escalated) == (1, 1, [])
+    # Without a larger model, every answer gets the claim-check model.
+    await backend.finalize_answer("The seer stone was the Urim and Thummim.\nUSED: [1]", prepared, small, None)
+    assert len(small.calls) == 2
+
+
+@pytest.mark.anyio
+async def test_interpretive_wording_is_taken_out_before_the_check():
+    docs = [Document(page_content=PASSAGES[0], metadata={"source": "church_history_topics", "topic": "emma-hale-smith"})]
+    prepared = backend.PreparedAnswer(intent="RAG_NEW_TOPIC", sources=[], documents=docs)
+    checker = FakeChecker(verdicts((1, "S", "")))
+    final = await backend.finalize_answer(
+        "Emma married Joseph Smith in 1827, showing that love conquers all. In summary, Emma was devoted.\nUSED: [1]",
+        prepared, checker)
+    assert final.answer == "Emma married Joseph Smith in 1827."
+    assert [(c.replacement, c.reason) for c in final.corrections] == [
+        ("Emma married Joseph Smith in 1827.", "interpretive wording"), ("", "interpretive wording")]
+
+
+def test_claim_escalation_model_defaults_to_gpt_4o_and_can_be_turned_off(monkeypatch):
+    monkeypatch.delenv("CLAIM_ESCALATION_MODEL", raising=False)
+    assert backend.claim_escalation_model() == "gpt-4o"
+    monkeypatch.setenv("CLAIM_ESCALATION_MODEL", "off")
+    assert backend.claim_escalation_model() is None

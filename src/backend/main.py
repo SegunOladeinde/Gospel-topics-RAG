@@ -84,6 +84,7 @@ from src.backend.retrieval.refresh import KeywordIndexRefresher
 from src.backend.citations import USED_MARKER, Correction, UsedMarkerFilter, check_references, split_used
 from src.backend import answer_cache, costs
 from src.backend.budget import budget_status, day_start, month_start
+from src.backend.answer_rules import confusable_pairs_in, remove_interpretation
 from src.backend.claims import NOT_FOUND, ClaimCheck, check_claims, declined
 from src.backend.costs import CostCallback, TrackedEmbeddings, spending
 from src.backend.source_links import SourceLink, source_link, source_link_for
@@ -193,6 +194,19 @@ ANSWER_MAX_TOKENS = 500
 def claim_check_model() -> str:
     return os.getenv("CLAIM_CHECK_MODEL", "").strip() or DEFAULT_CLAIM_CHECK_MODEL
 
+
+# Answers that mention both of two easily confused things (data/confusable_pairs.yaml)
+# have their claims checked by this larger model instead: a few percent of
+# answers. CLAIM_ESCALATION_MODEL overrides it; "off" checks every answer
+# with the claim-check model.
+DEFAULT_CLAIM_ESCALATION_MODEL = "gpt-4o"
+ESCALATED_CHECK_TIMEOUT_SECONDS = 20.0
+
+
+def claim_escalation_model() -> str | None:
+    name = os.getenv("CLAIM_ESCALATION_MODEL", "").strip() or DEFAULT_CLAIM_ESCALATION_MODEL
+    return None if name.lower() == "off" else name
+
 # Longest question we'll answer. The UI caps its input at the same length;
 # this is the server-side guarantee. (Message.content allows more because
 # replayed assistant answers can be longer.)
@@ -258,7 +272,8 @@ SYSTEM_PROMPT = (
     "Don't add interpretation or purpose the passages don't state "
     "(\"indicating...\", \"showing that...\", \"which allows...\"), details "
     "they don't give, or a summing-up conclusion they don't draw. When "
-    "unsure, quote or closely paraphrase the passage. "
+    "unsure, quote or closely paraphrase the passage, with the scripture "
+    "reference it gives. "
     "Occasionally (not every message) remind the user that personal "
     "prayer and the Holy Spirit are the ultimate witnesses of truth, "
     "and note that you are not an official resource of "
@@ -621,7 +636,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.claim_model = ChatOpenAI(
         model=claim_check_model(), temperature=0, callbacks=[CostCallback(claim_check_model())],
     )
-    logger.info("Claims are checked with %s.", claim_check_model())
+    escalation = claim_escalation_model()
+    app.state.escalation_model = ChatOpenAI(
+        model=escalation, temperature=0, callbacks=[CostCallback(escalation)],
+    ) if escalation else None
+    logger.info("Claims are checked with %s (%s when an answer mentions two easily confused things).",
+                claim_check_model(), escalation or claim_check_model())
     logger.info("Startup complete: retrieval is ready for queries.")
 
     yield  # <-- the app runs here, handling requests, until it shuts down
@@ -641,6 +661,10 @@ def get_chat_model(request: Request) -> ChatOpenAI:
 
 def get_claim_model(request: Request) -> ChatOpenAI:
     return request.app.state.claim_model
+
+
+def get_escalation_model(request: Request) -> ChatOpenAI | None:
+    return getattr(request.app.state, "escalation_model", None)
 
 def get_db(request: Request) -> Iterator[Session | None]:
     """Yield a DB session for one request (None if no database is configured).
@@ -1414,6 +1438,7 @@ class FinalAnswer:
     links: list[SourceLink]
     corrections: list[Correction] = field(default_factory=list)
     claims: ClaimCheck | None = None
+    escalated: list[str] = field(default_factory=list)  # the confusable pairs that sent it to the larger model
 
     @property
     def verified(self) -> bool:
@@ -1428,17 +1453,19 @@ class FinalAnswer:
 FALLBACK_SOURCES = 3
 
 
-async def finalize_answer(raw: str, prepared: PreparedAnswer, claim_model) -> FinalAnswer:
+async def finalize_answer(raw: str, prepared: PreparedAnswer, claim_model, escalation_model=None) -> FinalAnswer:
     """From the model's full output to the answer users see.
 
     1. The USED line says which numbered passages the answer drew on.
     2. Every scripture reference is checked against the passages given
        (citations.check_references): corrected or removed if they don't
        support it, each change logged. A passage that supports a reference
-       counts as used even if the model didn't list it.
+       counts as used even if the model didn't list it. Summing-up and
+       interpretive wording is taken out (answer_rules.remove_interpretation).
     3. Every claim is checked against the used passages (claims.check_claims,
-       one call to claim_model): unsupported ones are rewritten or removed, and
-       mostly unsupported answers become the "couldn't find this" reply.
+       one call to claim_model, or to escalation_model when the answer mentions
+       both of two easily confused things): unsupported ones are rewritten or
+       removed, and mostly unsupported answers become the "couldn't find this" reply.
     4. Only the used passages' sources are shown (and saved); with none
        named, the first FALLBACK_SOURCES. A "couldn't find this" reply shows none.
     """
@@ -1463,10 +1490,18 @@ async def finalize_answer(raw: str, prepared: PreparedAnswer, claim_model) -> Fi
     # With each passage's source name, so "Gospel Topics explains..." can be checked too.
     labelled = [f"{source_link_for(describe_source(d), d.metadata.get('title'), d.metadata.get('url')).label}\n"
                 f"{d.page_content}" for d in shown]
-    claims = await check_claims(check.answer, labelled, claim_model, suggestion=links[0].label if links else None)
+    text, removals = remove_interpretation(check.answer)
+    corrections = check.corrections + [Correction(r.original, r.replacement, "interpretive wording")
+                                       for r in removals]
+    pairs = confusable_pairs_in(text) if escalation_model is not None else []
+    if pairs:
+        logger.info("Claims checked with the larger model: the answer mentions %s.", "; ".join(pairs))
+    claims = await check_claims(text, labelled, escalation_model if pairs else claim_model,
+                                suggestion=links[0].label if links else None,
+                                timeout=ESCALATED_CHECK_TIMEOUT_SECONDS if pairs else None)
     if claims.declined:
-        return FinalAnswer(claims.answer, [], [], check.corrections, claims)
-    return FinalAnswer(claims.answer, sources, links, check.corrections, claims)
+        return FinalAnswer(claims.answer, [], [], corrections, claims, pairs)
+    return FinalAnswer(claims.answer, sources, links, corrections, claims, pairs)
 
 
 def admit_question(payload: QueryRequest, caller: Caller, db) -> SearchNotice | None:
@@ -1789,6 +1824,7 @@ async def query(
     retriever: Retriever = Depends(get_retriever),
     chat_model: ChatOpenAI = Depends(get_chat_model),
     claim_model: ChatOpenAI = Depends(get_claim_model),
+    escalation_model: ChatOpenAI | None = Depends(get_escalation_model),
     db = Depends(get_db),
 ) -> QueryResponse:
     """Answer a doctrinal question, grounded in the scraped LDS source texts,
@@ -1823,7 +1859,7 @@ async def query(
                 raise HTTPException(status_code=503, detail=ASSISTANT_UNAVAILABLE_DETAIL) from exc
             logger.error("Chat completion failed for question=%r", question, exc_info=exc)
             raise HTTPException(status_code=502, detail=ANSWER_FAILED_DETAIL) from exc
-        final = await finalize_answer(str(response.content), prepared, claim_model)
+        final = await finalize_answer(str(response.content), prepared, claim_model, escalation_model)
     remember_answer(db, payload, final)
     return record_answer(db, caller, payload, final.answer, final.sources, final.links, final.verified,
                          final.check_failed)
@@ -1965,6 +2001,7 @@ async def query_stream(
     retriever: Retriever = Depends(get_retriever),
     chat_model: ChatOpenAI = Depends(get_chat_model),
     claim_model: ChatOpenAI = Depends(get_claim_model),
+    escalation_model: ChatOpenAI | None = Depends(get_escalation_model),
     # scope="request" keeps the session open until the stream has finished,
     # so the turn can be saved after the last token.
     db = Depends(get_db, scope="request"),
@@ -2064,7 +2101,7 @@ async def query_stream(
             if not finished and not failed and parts:
                 log_query(db, caller)
 
-        final = await finalize_answer("".join(parts), prepared, claim_model)
+        final = await finalize_answer("".join(parts), prepared, claim_model, escalation_model)
         remember_answer(db, payload, final)
         response = record_answer(db, caller, payload, final.answer, final.sources, final.links, final.verified,
                                  final.check_failed)
