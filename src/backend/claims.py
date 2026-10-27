@@ -144,11 +144,14 @@ def declined(answer: str) -> bool:
     return NOT_FOUND.lower().rstrip(".") in answer.lower()
 
 
-async def check_claims(answer: str, passages: list[str], model, suggestion: str | None = None) -> ClaimCheck:
+async def check_claims(answer: str, passages: list[str], model, suggestion: str | None = None,
+                       prompt: str = CHECK_PROMPT, timeout: float | None = None) -> ClaimCheck:
     """Check the answer's sentences against the passages (see the module docstring).
 
     model: a chat model (temperature 0). suggestion: a related question for
-    the "couldn't find this" reply if the answer has to be replaced.
+    the "couldn't find this" reply if the answer has to be replaced. prompt
+    and timeout (seconds a try may take; CHECK_TIMEOUT_SECONDS by default)
+    are for the larger model and the eval's judge.
     """
     result = ClaimCheck(answer=answer)
     spans = split_sentences(answer)
@@ -157,14 +160,14 @@ async def check_claims(answer: str, passages: list[str], model, suggestion: str 
     numbered_passages = "\n\n".join(f"[P{i}]\n{text}" for i, text in enumerate(passages, start=1))
     numbered_sentences = "\n".join(f"{n}. {answer[s:e].strip()}" for n, (s, e) in enumerate(spans, start=1))
     messages = [
-        ("system", CHECK_PROMPT),
+        ("system", prompt),
         ("human", f"Passages:\n{numbered_passages}\n\nAnswer sentences:\n{numbered_sentences}"),
     ]
     started = time.perf_counter()
     checker = model.with_structured_output(Verdicts, include_raw=True)
     for attempt in range(1, CHECK_ATTEMPTS + 1):
         try:
-            response = await asyncio.wait_for(checker.ainvoke(messages), timeout=CHECK_TIMEOUT_SECONDS)
+            response = await asyncio.wait_for(checker.ainvoke(messages), timeout=timeout or CHECK_TIMEOUT_SECONDS)
             verdicts: Verdicts | None = response["parsed"]
             if verdicts is None:
                 raise ValueError(f"unparseable claim check: {response.get('parsing_error')}")
