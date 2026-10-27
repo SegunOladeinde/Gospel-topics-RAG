@@ -501,14 +501,29 @@ async def main() -> None:
                           callbacks=[costs.CostCallback(CHAT_MODEL)])
         claim_model = judged_model(backend.claim_check_model())
         live = Capturing(retriever)
-        result["answers"] = {}
-        for item in items:
-            if costs.spent() >= args.max_usd:
-                sys.exit(f"Stopped: spent ${costs.spent():.4f}, over --max-usd ${args.max_usd:.2f}.")
-            result["answers"][item["id"]] = await answer(item, live, chat, claim_model)
-            a = result["answers"][item["id"]]
-            print(f"  answered {item['id']:<36} cites expected: {a.get('cites_expected', '-')!s:<5} "
-                  f"cites a manual ref: {a['cites_manual_ref']!s}", flush=True)
+        # Each answer is appended to a .jsonl beside the output as it's made, so a
+        # run that's stopped part way resumes there without paying for them again.
+        progress = args.output.with_suffix(".answers.jsonl")
+        args.output.parent.mkdir(exist_ok=True)
+        done = {}
+        if progress.exists():
+            for line in progress.read_text(encoding="utf-8").splitlines():
+                row = json.loads(line)
+                done[row["id"]] = row["answer"]
+            print(f"resuming: {len(done)} answers already in {progress}")
+        with progress.open("a", encoding="utf-8") as out:
+            for item in items:
+                if item["id"] in done:
+                    continue
+                if costs.spent() >= args.max_usd:
+                    sys.exit(f"Stopped: spent ${costs.spent():.4f}, over --max-usd ${args.max_usd:.2f}.")
+                a = await answer(item, live, chat, claim_model)
+                out.write(json.dumps({"id": item["id"], "answer": a}, ensure_ascii=False) + "\n")
+                out.flush()
+                done[item["id"]] = a
+                print(f"  answered {item['id']:<36} ${a['usd']:.5f} {a['seconds']:>5.1f}s "
+                      f"cites expected: {a.get('cites_expected', '-')!s:<5}", flush=True)
+        result["answers"] = {i["id"]: done[i["id"]] for i in items if i["id"] in done}
 
     if args.faithfulness_compare and "answers" in result:
         earlier = json.loads(args.faithfulness_compare.read_text(encoding="utf-8"))["answers"]
