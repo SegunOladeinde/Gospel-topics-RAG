@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { InfoPage } from "../components/InfoPage";
 import { APP_NAME } from "@/lib/brand";
+import { EMAIL_SIGNIN_ENABLED } from "@/lib/flags";
 
 export const metadata: Metadata = { title: `Privacy · ${APP_NAME}` };
 
@@ -20,8 +21,14 @@ export default function PrivacyPage() {
                     The count doesn&apos;t include what you asked.
                 </li>
                 <li>
-                    <strong>Your account.</strong> Signing in is handled by our sign-in provider. We get an account id, and
-                    your email address to check whether you&apos;re an administrator.
+                    <strong>Your account.</strong> Signing in, with Google
+                    {EMAIL_SIGNIN_ENABLED ? " or a link sent to your email" : ""}, is handled by Supabase. It keeps your email address and an account id. We use the id to keep your chats, and your
+                    verified email to check whether you&apos;re an administrator.
+                </li>
+                <li>
+                    <strong>Moving from the old sign-in.</strong> If you had an account before the sign-in changed, we keep
+                    a one-way fingerprint of its verified email, not the email itself. The first time you sign in with
+                    that email, your old chats move to your account and the fingerprint is deleted.
                 </li>
             </ul>
 

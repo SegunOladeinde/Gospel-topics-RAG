@@ -34,6 +34,8 @@ interface ProxyOptions {
   body?: unknown;
   userId: string | null;
   isAdmin: boolean;
+  // Fingerprint of the verified email, for moving an old account's chats over.
+  emailSha256?: string | null;
   // Pass a text/event-stream answer straight through instead of reading JSON.
   stream?: boolean;
   // The browser's request signal: if the user stops or leaves, the backend
@@ -49,7 +51,7 @@ interface ProxyOptions {
 // pages into a JSON { detail } the UI can show.
 export async function proxyToBackend(
   incoming: Headers,
-  { path, method, body, userId, isAdmin, stream = false, signal, timeoutMs = BACKEND_TIMEOUT_MS }: ProxyOptions
+  { path, method, body, userId, isAdmin, emailSha256 = null, stream = false, signal, timeoutMs = BACKEND_TIMEOUT_MS }: ProxyOptions
 ): Promise<NextResponse> {
   const missing = [
     !BACKEND_URL && "BACKEND_URL",
@@ -86,6 +88,7 @@ export async function proxyToBackend(
           apiKey: BACKEND_API_KEY,
           userId,
           isAdmin,
+          emailSha256,
         }),
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: controller.signal,

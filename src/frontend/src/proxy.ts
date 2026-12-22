@@ -1,33 +1,43 @@
 /**
- * Clerk authentication middleware for Next.js 16.
- *
- * Why this file is named `proxy.ts` and not `middleware.ts`:
- * Next.js 16 changed the middleware entry-point name to `proxy.ts`.
- * For Next.js ≤ 15 it would be `middleware.ts`; the code is identical.
- *
- * clerkMiddleware() makes the current user's auth state available to
- * every route and API handler via the `auth()` helper from
- * `@clerk/nextjs/server`. By default ALL routes are PUBLIC — you must
- * explicitly call `auth.protect()` on server code you want to gate.
- *
- * The matcher excludes:
- *   - Next.js internal assets (_next/*)
- *   - Static files (images, fonts, favicons, etc.)
- * and always runs for:
- *   - All page and API routes
- *   - Clerk's own internal proxy routes (/__clerk/*)
+ * Keeps the Supabase sign-in session fresh (Next.js 16 names middleware
+ * `proxy.ts`). Supabase sessions are short-lived access tokens plus a refresh
+ * token in cookies; asking Supabase for the user here refreshes an expiring
+ * token and writes the new cookies onto the response, so pages and API
+ * routes always see a valid session. Every route stays public: the API
+ * routes decide for themselves what a guest may do.
  */
-import { clerkMiddleware } from "@clerk/nextjs/server";
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
 
-export default clerkMiddleware();
+import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, supabaseConfigured } from "@/lib/supabase/config";
+
+export async function proxy(request: NextRequest) {
+  let response = NextResponse.next({ request });
+  if (!supabaseConfigured) return response;
+
+  const supabase = createServerClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll: (cookiesToSet) => {
+        for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
+        response = NextResponse.next({ request });
+        for (const { name, value, options } of cookiesToSet) response.cookies.set(name, value, options);
+      },
+    },
+  });
+  // Refreshes the session if needed. Nothing may run between creating the
+  // client and this call, or a refreshed session could be lost.
+  try {
+    await supabase.auth.getUser();
+  } catch (err) {
+    console.error("Could not refresh the Supabase session", err);
+  }
+  return response;
+}
 
 export const config = {
-    matcher: [
-        // Skip Next.js internals and all static files, unless found in search params
-        "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
-        // Always run for API routes
-        "/(api|trpc)(.*)",
-        // Always run for Clerk-specific frontend proxy routes
-        "/__clerk/(.*)",
-    ],
+  matcher: [
+    // Everything except Next.js internals and static files.
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?|txt|webmanifest)$).*)",
+  ],
 };
