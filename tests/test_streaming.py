@@ -90,7 +90,8 @@ def _events(body: str) -> list[tuple[str, dict]]:
     return events
 
 
-def _stream(client, question="What is faith?", *, user_id="", ip="", docs=(FAITH_DOC,), model=None, search=None):
+def _stream(client, question="What is faith?", *, user_id="", ip="", docs=(FAITH_DOC,), model=None, search=None,
+            claim_model=None):
     headers = {"X-API-Key": VALID_KEY}
     if user_id:
         headers["X-User-Id"] = user_id
@@ -98,7 +99,8 @@ def _stream(client, question="What is faith?", *, user_id="", ip="", docs=(FAITH
         headers["X-Forwarded-For"] = ip
     with patch.object(backend, "route_question", new=AsyncMock(return_value=backend.RouteDecision("RAG_NEW_TOPIC", "test question"))), \
          patch.object(app.state, "retriever") as retriever, \
-         patch.object(app.state, "chat_model", model or _model()):
+         patch.object(app.state, "chat_model", model or _model()), \
+         patch.object(app.state, "claim_model", claim_model or MagicMock()):
         retriever.ainvoke = search or AsyncMock(return_value=list(docs))
         return client.post(
             "/api/v1/query/stream",
@@ -172,14 +174,15 @@ def test_no_material_found_streams_the_fixed_reply(client):
     assert events[1][1]["sources"] == []
 
 
-def test_refusals_are_plain_json_before_any_streaming(client):
+def test_refusals_and_passage_searches_are_plain_json_before_any_streaming(client):
     for _ in range(USER_LIMIT):
         _stream(client, user_id="s4")
-    blocked = _stream(client, user_id="s4")
-    assert blocked.status_code == 429
-    assert blocked.headers["content-type"].startswith("application/json")
-    assert blocked.json()["detail"] == "USER_LIMIT_REACHED"
-    assert blocked.json()["reset_at"]
+    searched = _stream(client, user_id="s4")
+    assert searched.status_code == 200
+    assert searched.headers["content-type"].startswith("application/json")
+    assert searched.json()["mode"] == "search"
+    assert searched.json()["notice"]["reason"] == "user_limit"
+    assert searched.json()["notice"]["resets_at"]
 
     too_long = _stream(client, "a" * 2001, user_id="s5")
     assert too_long.status_code == 400
@@ -271,3 +274,22 @@ def test_non_streaming_answer_is_finalised_the_same_way(client):
                            headers={"X-API-Key": VALID_KEY}).json()
     assert body["answer"] == "It was a hard winter."
     assert body["sources"] == ["church_history_topics/liberty-jail"]
+
+
+def test_a_fully_supported_answer_is_marked_verified_and_saved_so(client, db):
+    from types import SimpleNamespace
+
+    from src.backend.claims import Verdicts
+
+    class Checker:
+        async def ainvoke(self, messages):
+            raw = SimpleNamespace(usage_metadata={"input_tokens": 10, "output_tokens": 5})
+            return {"parsed": Verdicts(sentences=[{"n": 1, "v": "S"}]), "raw": raw}
+
+    model = _model(chunks=("Faith is trust in Christ.", "\nUSED: [1]"))
+    claim_model = MagicMock()
+    claim_model.with_structured_output = lambda schema, include_raw=False: Checker()
+    done = _events(_stream(client, user_id="s11", model=model, claim_model=claim_model).text)[-1][1]
+    assert done["verified"] is True and done["answer"] == "Faith is trust in Christ."
+    saved = db.query(ChatMessage).filter_by(conversation_id=done["conversation_id"], role="assistant").one()
+    assert saved.verified is True

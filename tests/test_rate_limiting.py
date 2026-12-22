@@ -1,7 +1,8 @@
 """Unit tests for database-backed rate limiting.
 
 Tests the UserQueryLog model, the guest rate limit (1 request total),
-and the authenticated user rate limit (7 requests per 24 hours).
+and the authenticated user rate limit (7 requests per 24 hours). Over the
+limit, a question gets a passage search (mode "search") instead of an AI answer.
 
 All tests use an in-memory SQLite database injected via FastAPI dependency
 override, so no Supabase credentials are needed in CI.
@@ -39,6 +40,17 @@ def _auth():
 def _make_ai_msg(text: str = "Mock answer."):
     from langchain_core.messages import AIMessage
     return AIMessage(content=text)
+
+
+def _answered(response) -> bool:
+    """An AI answer (not a passage search)."""
+    return response.status_code == 200 and response.json()["mode"] == "answer"
+
+
+def _searched(response, reason: str) -> bool:
+    """A passage search instead of an AI answer, for this reason."""
+    body = response.json()
+    return response.status_code == 200 and body["mode"] == "search" and body["notice"]["reason"] == reason
 
 
 # ---------------------------------------------------------------------------
@@ -175,31 +187,29 @@ class TestGuestRateLimit:
     def test_guest_first_request_succeeds(self, client):
         """The very first guest request from an IP must succeed (200)."""
         response = _send_query(client, forwarded_for="10.0.0.1")
-        assert response.status_code == 200
+        assert _answered(response)
 
     def test_guest_second_request_blocked(self, client):
-        """A second request from the same guest IP must return 429."""
+        """A second request from the same guest IP gets a passage search, not an AI answer."""
         first = _send_query(client, forwarded_for="10.0.0.2")
-        assert first.status_code == 200
+        assert _answered(first)
 
         second = _send_query(client, forwarded_for="10.0.0.2")
-        assert second.status_code == 429
-        assert second.json()["detail"] == "GUEST_LIMIT_REACHED"
+        assert _searched(second, "guest_limit")
 
     def test_guest_different_ips_are_independent(self, client):
         """Different guest IPs each get their own single-request quota."""
         r1 = _send_query(client, forwarded_for="10.0.0.3")
         r2 = _send_query(client, forwarded_for="10.0.0.4")
-        assert r1.status_code == 200
-        assert r2.status_code == 200
+        assert _answered(r1)
+        assert _answered(r2)
 
     def test_guest_third_request_still_blocked(self, client):
         """Subsequent requests beyond the second are also blocked."""
         _send_query(client, forwarded_for="10.0.0.5")
         _send_query(client, forwarded_for="10.0.0.5")
         third = _send_query(client, forwarded_for="10.0.0.5")
-        assert third.status_code == 429
-        assert third.json()["detail"] == "GUEST_LIMIT_REACHED"
+        assert _searched(third, "guest_limit")
 
 
 # =====================================================================
@@ -212,23 +222,22 @@ class TestUserRateLimit:
     def test_user_first_request_succeeds(self, client):
         """First authenticated request must succeed."""
         response = _send_query(client, user_id="user_001")
-        assert response.status_code == 200
+        assert _answered(response)
 
     def test_user_seven_requests_all_succeed(self, client):
         """Exactly 7 requests within 24 hours must all succeed."""
         for i in range(7):
             r = _send_query(client, user_id="user_002")
-            assert r.status_code == 200, f"Request {i+1} failed unexpectedly"
+            assert _answered(r), f"Request {i+1} failed unexpectedly"
 
     def test_user_eighth_request_blocked(self, client):
-        """The 8th request within 24 hours must return 429."""
+        """The 8th request within 24 hours gets a passage search, not an AI answer."""
         for _ in range(7):
             r = _send_query(client, user_id="user_003")
-            assert r.status_code == 200
+            assert _answered(r)
 
         eighth = _send_query(client, user_id="user_003")
-        assert eighth.status_code == 429
-        assert eighth.json()["detail"] == "USER_LIMIT_REACHED"
+        assert _searched(eighth, "user_limit")
 
     def test_different_users_have_independent_limits(self, client):
         """User A hitting the limit must not affect User B."""
@@ -236,10 +245,10 @@ class TestUserRateLimit:
             _send_query(client, user_id="user_A")
 
         blocked = _send_query(client, user_id="user_A")
-        assert blocked.status_code == 429
+        assert _searched(blocked, "user_limit")
 
         allowed = _send_query(client, user_id="user_B")
-        assert allowed.status_code == 200
+        assert _answered(allowed)
 
     def test_user_old_queries_do_not_count(self, client, db_session):
         """Queries older than 24 hours must not count toward the limit.
@@ -264,7 +273,7 @@ class TestUserRateLimit:
         db_session.commit()
 
         response = _send_query(client, user_id="user_stale")
-        assert response.status_code == 200
+        assert _answered(response)
 
 
 # =====================================================================
@@ -293,7 +302,7 @@ class TestQueryLogInsertion:
         assert count == 1
 
     def test_blocked_request_does_not_create_extra_log(self, client, db_session):
-        """A 429-blocked request must NOT insert an additional log entry."""
+        """A request over the limit (a passage search) must NOT insert an additional log entry."""
         _send_query(client, forwarded_for="10.0.0.200")  # 1st succeeds, logged
         _send_query(client, forwarded_for="10.0.0.200")  # 2nd blocked
 
@@ -313,7 +322,7 @@ class TestAdminBypass:
     def test_admin_is_not_limited(self, client):
         for i in range(12):
             r = _send_query(client, user_id="admin_001", role="admin")
-            assert r.status_code == 200, f"Admin request {i+1} was limited"
+            assert _answered(r), f"Admin request {i+1} was limited"
 
     def test_admin_queries_are_logged_with_flag(self, client, db_session):
         _send_query(client, user_id="admin_002", role="admin")
@@ -323,10 +332,9 @@ class TestAdminBypass:
 
     def test_non_admin_user_is_still_limited(self, client, db_session):
         for _ in range(7):
-            assert _send_query(client, user_id="user_100").status_code == 200
+            assert _answered(_send_query(client, user_id="user_100"))
         eighth = _send_query(client, user_id="user_100")
-        assert eighth.status_code == 429
-        assert eighth.json()["detail"] == "USER_LIMIT_REACHED"
+        assert _searched(eighth, "user_limit")
         assert db_session.query(UserQueryLog).filter_by(is_admin=True).count() == 0
 
     @pytest.mark.parametrize(
@@ -338,14 +346,13 @@ class TestAdminBypass:
         for _ in range(7):
             _send_query(client, user_id=user_id, role=role)
         eighth = _send_query(client, user_id=user_id, role=role)
-        assert (eighth.status_code == 200) is is_admin
+        assert _answered(eighth) is is_admin
 
     def test_guest_cannot_be_admin(self, client):
         """A role header without a signed-in user id never lifts the guest limit."""
         _send_query(client, forwarded_for="10.9.9.9", role="admin")
         second = _send_query(client, forwarded_for="10.9.9.9", role="admin")
-        assert second.status_code == 429
-        assert second.json()["detail"] == "GUEST_LIMIT_REACHED"
+        assert _searched(second, "guest_limit")
 
     def test_role_header_without_valid_api_key_is_rejected(self, client):
         r = _send_query(client, user_id="admin_003", role="admin", api_key="wrong-key")
@@ -357,5 +364,5 @@ class TestAdminBypass:
             _send_query(client, user_id="former_admin", role="admin")
         for i in range(7):
             r = _send_query(client, user_id="former_admin")
-            assert r.status_code == 200, f"Request {i+1} after losing admin was limited"
-        assert _send_query(client, user_id="former_admin").status_code == 429
+            assert _answered(r), f"Request {i+1} after losing admin was limited"
+        assert _searched(_send_query(client, user_id="former_admin"), "user_limit")
