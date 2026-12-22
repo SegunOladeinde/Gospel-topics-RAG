@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { COUNTER_FROM_CHARS, MAX_QUESTION_CHARS, counterText, isSendKey } from "../src/lib/chatInput.ts";
+import { COUNTER_FROM_CHARS, MAX_QUESTION_CHARS, TOUCH_QUERY, counterText, enterKeyHintFor, isSendKey } from "../src/lib/chatInput.ts";
 
 const key = (over) => ({ key: "Enter", shiftKey: false, isComposing: false, keyCode: 13, ...over });
 
@@ -22,6 +22,29 @@ describe("isSendKey", () => {
 
   it("ignores other keys", () => {
     assert.equal(isSendKey(key({ key: "a", keyCode: 65 })), false);
+  });
+
+  it("keeps the computer behaviour when touch is false or not given", () => {
+    assert.equal(isSendKey(key({ touch: false })), true);
+    assert.equal(isSendKey(key({ touch: false, shiftKey: true })), false);
+    assert.equal(isSendKey(key({ touch: false, isComposing: true })), false);
+  });
+});
+
+describe("on touch devices", () => {
+  it("never sends on Enter: Enter makes a new line", () => {
+    assert.equal(isSendKey(key({ touch: true })), false);
+    assert.equal(isSendKey(key({ touch: true, shiftKey: true })), false);
+    assert.equal(isSendKey(key({ touch: true, isComposing: true })), false);
+  });
+
+  it("shows a return key on the on-screen keyboard, and send on computers", () => {
+    assert.equal(enterKeyHintFor(true), "enter");
+    assert.equal(enterKeyHintFor(false), "send");
+  });
+
+  it("is detected by a coarse primary pointer", () => {
+    assert.equal(TOUCH_QUERY, "(pointer: coarse)");
   });
 });
 
