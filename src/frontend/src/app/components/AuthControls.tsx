@@ -1,21 +1,6 @@
-/**
- * AuthControls — persistent floating Clerk auth UI
- *
- * Placement: direct child of <body> via layout.tsx, rendered as a sibling
- * above <Providers> so it escapes every nested stacking context / overflow
- * boundary created by the chat layout.
- *
- * z-[100] sits above:
- *   - sidebar overlay   z-40
- *   - backdrop scrim    z-30
- *   - sticky header     z-10
- *
- * "use client" is required because Clerk hooks are client-only.
- * CLERK_SECRET_KEY is never referenced here.
- */
 "use client";
 import { useEffect, useState } from "react";
-import { Show, SignInButton, SignUpButton, UserButton, useAuth } from "@clerk/nextjs";
+import { Show, SignInButton, UserButton, useAuth } from "@clerk/nextjs";
 
 // Asks the server whether the signed-in user is an admin (ADMIN_EMAILS is
 // server-only). Display only: /api/query re-checks on every question.
@@ -42,55 +27,31 @@ function AdminBadge() {
     if (!userId || adminUserId !== userId) return null;
     return (
         <span
-            title="Admin · unlimited questions"
-            className="whitespace-nowrap rounded-lg border border-[#7c6cfc]/30 bg-[#7c6cfc]/10 backdrop-blur-md px-2.5 py-1 text-xs font-medium text-[#7c6cfc]
-              dark:text-[#a599ff] dark:border-[#7c6cfc]/40 dark:bg-[#7c6cfc]/20"
+            title="Admin: no daily question limit"
+            className="whitespace-nowrap rounded border border-gilt px-2 py-0.5 text-[13px] font-semibold text-gilt-text"
         >
-            Admin<span className="hidden sm:inline"> · unlimited</span>
+            Admin<span className="hidden sm:inline">, no limit</span>
         </span>
     );
 }
 
+// Sign in, or the account menu (and the admin badge) once signed in.
 export function AuthControls() {
     return (
-        <div className="fixed top-3.5 right-3 sm:top-4 sm:right-4 md:right-8 z-[100] flex items-center gap-1.5 sm:gap-2 md:gap-3">
-            {/* Unauthenticated state */}
+        <div className="flex items-center gap-2.5">
             <Show when="signed-out">
                 <SignInButton mode="modal">
                     <button
                         type="button"
-                        className="rounded-lg px-2.5 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm font-medium transition-colors
-                          whitespace-nowrap text-slate-700 hover:text-slate-900
-                          bg-white/70 hover:bg-white/90 backdrop-blur-md
-                          border border-white/80 shadow-sm
-                          dark:text-neutral-200 dark:hover:text-white
-                          dark:bg-white/[0.06] dark:hover:bg-white/[0.10]
-                          dark:border-white/[0.10]"
+                        className="inline-flex min-h-11 items-center rounded-md border border-ink px-3.5 text-[15px] font-semibold text-ink hover:bg-paper-deep sm:min-h-9"
                     >
                         Sign in
                     </button>
                 </SignInButton>
-                <SignUpButton mode="modal">
-                    <button
-                        type="button"
-                        className="rounded-lg bg-[#7c6cfc] px-2.5 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm font-medium text-white whitespace-nowrap
-                          transition-all hover:bg-[#9b8dff] hover:scale-[1.03] active:scale-95 shadow-sm"
-                    >
-                        Sign up
-                    </button>
-                </SignUpButton>
             </Show>
-
-            {/* Authenticated state — avatar opens Clerk's account portal */}
             <Show when="signed-in">
                 <AdminBadge />
-                <UserButton
-                    appearance={{
-                        elements: {
-                            avatarBox: "h-8 w-8 rounded-full ring-2 ring-[#7c6cfc]/40",
-                        },
-                    }}
-                />
+                <UserButton appearance={{ elements: { avatarBox: "h-8 w-8 rounded-full ring-1 ring-rule" } }} />
             </Show>
         </div>
     );

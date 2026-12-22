@@ -1550,11 +1550,32 @@ SEARCH_ENTRY_TEXT = "Passage search (no AI answer)."
 SEARCH_FAILED_DETAIL = "Failed to search the document indexes. Please try again shortly."
 
 
+# How a sentence or a list entry ends; a one-line paragraph ending any other
+# way is a heading ("Living by Faith", "Overview", "Church History Topics,
+# Emma Hale Smith"). Closing quotes after the stop count too.
+_ENDS_LIKE_A_SENTENCE = re.compile(r"[.?!…:;][\"'”’)\]]*\s*$")
+
+
+HEADING_MAX_CHARS = 120
+
+
+def is_heading(paragraph: str) -> bool:
+    """A short one-line paragraph that doesn't end like a sentence: a title,
+    a section heading, a passage's "Collection, Title — Section" header, or
+    a "See also" line. Longer ones are text cut off at a passage's end."""
+    text = paragraph.strip()
+    return "\n" not in text and len(text) <= HEADING_MAX_CHARS and not _ENDS_LIKE_A_SENTENCE.search(text)
+
+
 def excerpt(passage: str, limit: int = EXCERPT_CHARS) -> str:
-    """The start of a passage, without its heading lines, cut at a word."""
+    """The start of a passage's text, without its title, headings and
+    Source/Scriptures lines (they'd run into the first sentence: "Living by
+    Faith Faith is much more…"), cut at a word."""
     lines = [line for line in passage.splitlines()
              if not line.lstrip().startswith(("#", "Scriptures:", "Source:"))]
-    flat = " ".join(" ".join(lines).split())
+    paragraphs = [p for p in re.split(r"\n\s*\n", "\n".join(lines)) if p.strip()]
+    body = [p for p in paragraphs if not is_heading(p)] or paragraphs  # a heading-only passage keeps its text
+    flat = " ".join(" ".join(body).split())
     if len(flat) <= limit:
         return flat
     return flat[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "…"
