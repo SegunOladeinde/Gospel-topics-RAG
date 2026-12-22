@@ -461,29 +461,50 @@ class GroupedRetriever:
     passages displaced older sources on 16 of 27 existing eval questions
     (scripts/eval_collections.py).
 
+    When no core passage reaches min_similarity (the core collections have
+    nothing close), the floor drops to weak_core_floor, and the study group's
+    best keyword hit not already added joins too if it's at least
+    weak_core_keyword_min_similarity similar: the question's exact words can
+    find the manual section that answers it when its meaning is closest to
+    another one ("What did the brother of Jared see when the Lord touched the
+    stones?" was closest to the section on the Urim and Thummim; BM25 finds
+    "Obtaining Light Was a Growing Experience").
+
     One embedding per question, shared by both searches, which run together.
     """
 
     name = "pgvector_bm25"
 
     def __init__(self, core: PgvectorBm25Retriever, added: PgvectorBm25Retriever,
-                 max_added: int, min_similarity: float, relative_to_core: bool = False):
+                 max_added: int, min_similarity: float, relative_to_core: bool = False,
+                 weak_core_floor: float | None = None, weak_core_keyword_min_similarity: float | None = None):
         self.core = core
         self.added = added
         self.max_added = max_added
         self.min_similarity = min_similarity
         self.relative_to_core = relative_to_core
+        self.weak_core_floor = weak_core_floor
+        self.weak_core_keyword_min_similarity = weak_core_keyword_min_similarity
         self.embeddings = core.embeddings
 
     async def ainvoke(self, query: str) -> list[Document]:
         embedding = await self.embeddings.aembed_query(query)
-        core, added = await asyncio.gather(
-            self.core.ainvoke_scored(query, embedding), self.added.ainvoke_scored(query, embedding)
+        core, (semantic, keyword, similarity) = await asyncio.gather(
+            self.core.ainvoke_scored(query, embedding), self.added.search(query, embedding)
         )
+        added = fuse_with_cutoff(semantic, keyword, similarity, self.added.weights, self.added.min_similarity)
+        best_core = max((s for _, s in core), default=0.0)
+        weak_core = best_core < self.min_similarity
         floor = self.min_similarity
         if self.relative_to_core and core:
-            floor = min(floor, max(similarity for _, similarity in core))
-        extra = [doc for doc, similarity in added if similarity >= floor][: self.max_added]
+            floor = min(floor, best_core)
+        if weak_core and self.weak_core_floor is not None:
+            floor = min(floor, self.weak_core_floor)  # only ever lowered
+        extra = [doc for doc in added if similarity.get(doc.metadata["chunk_id"], 0.0) >= floor][: self.max_added]
+        if weak_core and self.weak_core_keyword_min_similarity is not None:
+            chosen = {doc.metadata["chunk_id"] for doc in extra}
+            extra += [doc for doc in keyword if doc.metadata["chunk_id"] not in chosen
+                      and similarity.get(doc.metadata["chunk_id"], 0.0) >= self.weak_core_keyword_min_similarity][:1]
         return [doc for doc, _ in core] + extra
 
     def is_stale(self) -> bool:

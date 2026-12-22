@@ -5,7 +5,8 @@ from pathlib import Path
 
 import psycopg
 from sqlalchemy import (
-    JSON, Boolean, Column, DateTime, ForeignKey, Index, String, Text, create_engine, false, inspect, text,
+    JSON, Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, String, Text, create_engine, false, inspect,
+    text,
 )
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
@@ -134,13 +135,53 @@ class ChatMessage(Base):
     role = Column(String, nullable=False)  # "user" or "assistant"
     content = Column(Text, nullable=False)
     sources = Column(JSON, nullable=False, default=list)  # source ids, or {id, label, url} links
+    # Answers only: every claim was checked against the sources and supported.
+    verified = Column(Boolean, nullable=False, default=False, server_default=false())
+    # "answer" (from the model) or "search" (passages only, when AI answers
+    # weren't available; sources then holds the passage cards).
+    kind = Column(String, nullable=False, default="answer", server_default="answer")
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class AiCostLog(Base):
+    """The estimated cost of one OpenAI call (src/backend/costs.py).
+
+    purpose: answer, search, eval, ingestion or other (what the call was for).
+    kind: chat or embedding. Keep in sync with sql/006_budget_and_cache.sql.
+    """
+
+    __tablename__ = "ai_cost_logs"
+    __table_args__ = (Index("ix_ai_cost_logs_created", "created_at"),)
+
+    id = Column(String, primary_key=True, default=_new_id)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    purpose = Column(String, nullable=False)
+    kind = Column(String, nullable=False)
+    model = Column(String, nullable=False)
+    input_tokens = Column(Integer, nullable=False, default=0)
+    output_tokens = Column(Integer, nullable=False, default=0)
+    usd = Column(Float, nullable=False, default=0.0)
+    user_identifier = Column(String, nullable=True)
+    is_admin = Column(Boolean, nullable=False, default=False, server_default=false())
+
+
+class CachedAnswer(Base):
+    """A verified answer to a first question, reused for the same question (src/backend/answer_cache.py)."""
+
+    __tablename__ = "answer_cache"
+
+    key = Column(String, primary_key=True)  # sha256 of the normalised question
+    question = Column(Text, nullable=False)
+    answer = Column(Text, nullable=False)
+    sources = Column(JSON, nullable=False, default=list)  # source ids
+    source_links = Column(JSON, nullable=False, default=list)  # {id, label, url}
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
 # Tables in Supabase's public schema are reachable through its REST API with
 # the public anon key unless row-level security is on. With RLS on and no
 # policies, only the backend (connecting as the table owner) can use them.
-RLS_TABLES = ("user_query_logs", "chat_conversations", "chat_messages")
+RLS_TABLES = ("user_query_logs", "chat_conversations", "chat_messages", "ai_cost_logs", "answer_cache")
 
 
 def enable_row_level_security(engine) -> None:
@@ -182,21 +223,29 @@ def apply_rag_schema(engine) -> bool:
         return False
 
 
+# Columns added after their table was first created: (table, column, definition).
+# Mirrors sql/002_add_is_admin_to_user_query_logs.sql, sql/005_add_verified_to_chat_messages.sql
+# and sql/006_budget_and_cache.sql.
+ADDED_COLUMNS = (
+    ("user_query_logs", "is_admin", "BOOLEAN NOT NULL DEFAULT false"),
+    ("chat_messages", "verified", "BOOLEAN NOT NULL DEFAULT false"),
+    ("chat_messages", "kind", "VARCHAR NOT NULL DEFAULT 'answer'"),
+)
+
+
 def add_missing_columns(engine) -> None:
-    """Add columns introduced after user_query_logs was first created.
+    """Add columns introduced after their table was first created.
 
     create_all() never alters a table that already exists, so a database set
-    up before a column was added needs it added here. Mirrors
-    sql/002_add_is_admin_to_user_query_logs.sql.
+    up before a column was added needs it added here.
     """
-    columns = {column["name"] for column in inspect(engine).get_columns("user_query_logs")}
-    if "is_admin" in columns:
-        return
-    with engine.begin() as connection:
-        connection.execute(
-            text("ALTER TABLE user_query_logs ADD COLUMN is_admin BOOLEAN NOT NULL DEFAULT false")
-        )
-    logger.info("Added is_admin column to user_query_logs.")
+    inspector = inspect(engine)
+    for table, column, definition in ADDED_COLUMNS:
+        if column in {c["name"] for c in inspector.get_columns(table)}:
+            continue
+        with engine.begin() as connection:
+            connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {definition}"))
+        logger.info("Added %s column to %s.", column, table)
 
 
 def init_db() -> sessionmaker | None:

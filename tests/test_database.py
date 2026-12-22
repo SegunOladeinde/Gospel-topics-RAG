@@ -119,6 +119,29 @@ def test_init_db_creates_table_and_is_idempotent(monkeypatch, tmp_path):
         engine.dispose()
 
 
+def test_init_db_adds_verified_to_existing_chat_messages(monkeypatch, tmp_path):
+    """Chat messages saved before claim checks existed get verified = false at startup."""
+    db_path = tmp_path / "old_chat.db"
+    old_engine = create_engine(f"sqlite:///{db_path}")
+    with old_engine.begin() as connection:
+        connection.execute(text(
+            "CREATE TABLE chat_messages (id VARCHAR PRIMARY KEY, conversation_id VARCHAR NOT NULL, "
+            "role VARCHAR NOT NULL, content TEXT NOT NULL, sources JSON NOT NULL, created_at TIMESTAMP)"
+        ))
+        connection.execute(text("INSERT INTO chat_messages VALUES ('m1', 'c1', 'assistant', 'Hi', '[]', NULL)"))
+    old_engine.dispose()
+
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_path}")
+    engine = init_db().kw["bind"]
+    try:
+        assert "verified" in {c["name"] for c in inspect(engine).get_columns("chat_messages")}
+        with engine.connect() as connection:
+            assert connection.execute(text("SELECT verified FROM chat_messages")).scalar() in (0, False)
+        add_missing_columns(engine)  # idempotent
+    finally:
+        engine.dispose()
+
+
 def test_init_db_adds_is_admin_to_an_existing_table(monkeypatch, tmp_path):
     """A table created before is_admin existed gets the column at startup."""
     db_path = tmp_path / "old.db"
@@ -177,6 +200,7 @@ def broken_db():
     """A session whose every query raises, as if the database went away."""
     session = MagicMock(spec=Session)
     session.query.side_effect = OperationalError("SELECT 1", {}, Exception("connection refused"))
+    session.get.side_effect = OperationalError("SELECT 1", {}, Exception("connection refused"))
     app.dependency_overrides[get_db] = lambda: session
     yield session
     app.dependency_overrides.pop(get_db, None)
@@ -219,16 +243,20 @@ def test_postgres_init_db_and_guest_rate_limit(monkeypatch):
     session_factory = init_db()
     assert session_factory is not None
     engine = session_factory.kw["bind"]
-    assert "user_query_logs" in inspect(engine).get_table_names()
+    tables = set(inspect(engine).get_table_names())
+    assert {"user_query_logs", "ai_cost_logs", "answer_cache"} <= tables
 
     guest_ip = f"pytest-{uuid.uuid4().hex}"  # unique, so reruns don't collide
     try:
         # The lifespan calls init_db() again and gets the same cached factory.
         with TestClient(app) as client:
             assert _ask(client, forwarded_for=guest_ip).status_code == 200
+            # Out of answers, a guest gets a passage search, not an error.
             second = _ask(client, forwarded_for=guest_ip)
-            assert second.status_code == 429
-            assert second.json()["detail"] == "GUEST_LIMIT_REACHED"
+            assert second.status_code == 200
+            body = second.json()
+            assert body["mode"] == "search"
+            assert body["notice"]["reason"] == "guest_limit"
     finally:
         with session_factory() as db:
             db.query(UserQueryLog).filter(UserQueryLog.user_identifier == guest_ip).delete()
