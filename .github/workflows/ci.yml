@@ -83,10 +83,10 @@ jobs:
       - name: Test
         run: npm test
 
-      # ClerkProvider needs a well-formed publishable key to prerender. This
-      # one is a placeholder (base64 of "example.clerk.accounts.dev$"), not a
-      # real key; the build never contacts Clerk.
+      # Placeholders: the build only embeds the Supabase URL and publishable
+      # key; it never contacts Supabase.
       - name: Build
         env:
-          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk"
+          NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co"
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_placeholder"
         run: npm run build

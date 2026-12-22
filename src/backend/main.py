@@ -87,6 +87,7 @@ from src.backend.history import (
     list_conversations,
     save_turn,
 )
+from src.backend.legacy_accounts import link_old_account
 from src.backend.retrieval import (
     GroupedRetriever,
     PgvectorBm25Retriever,
@@ -685,6 +686,19 @@ def get_db(request: Request) -> Iterator[Session | None]:
         yield db
 
 
+def old_account_link(
+    request: Request,
+    x_user_id: str | None = Header(default="", alias="X-User-Id"),
+    x_user_email_sha256: str | None = Header(default="", alias="X-User-Email-Sha256"),
+    db=Depends(get_db),
+) -> None:
+    """Moves a user's chats and usage from their old (Clerk) account the
+    first time they sign in with the same verified email (legacy_accounts.py).
+    Listed after verify_api_key, so it only runs for the Next.js server's
+    requests: the browser can't send either header."""
+    link_old_account(db, x_user_id or "", x_user_email_sha256)
+
+
 RATE_LIMIT_UNAVAILABLE_DETAIL = (
     "We can't check your usage limit right now, so we can't answer just yet. "
     "Please try again in a few minutes."
@@ -1253,7 +1267,7 @@ async def health(request: Request) -> JSONResponse:
 class Caller:
     """Who is asking, as vouched for by the Next.js server (see verify_api_key).
 
-    identifier is the Clerk user id for signed-in users and the client IP for
+    identifier is the Supabase user id for signed-in users and the client IP for
     guests. is_admin comes from X-User-Role: admin, which the Next.js server
     only sets for verified ADMIN_EMAILS; guests can never be admins.
     """
@@ -1286,7 +1300,7 @@ class ConversationListResponse(BaseModel):
     conversations: list[ConversationSummary]
 
 
-@app.get("/api/v1/usage", response_model=UsageResponse, dependencies=[Depends(verify_api_key)])
+@app.get("/api/v1/usage", response_model=UsageResponse, dependencies=[Depends(verify_api_key), Depends(old_account_link)])
 @limiter.limit("60/minute")
 async def usage(
     request: Request,
@@ -1313,7 +1327,7 @@ async def usage(
 @app.get(
     "/api/v1/conversations",
     response_model=ConversationListResponse,
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[Depends(verify_api_key), Depends(old_account_link)],
 )
 @limiter.limit("60/minute")
 async def conversations(
@@ -1839,7 +1853,7 @@ def record_answer(
 @app.post(
     "/api/v1/query",
     response_model=QueryResponse,
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[Depends(verify_api_key), Depends(old_account_link)],
 )
 @limiter.limit("10/minute")
 async def query(
@@ -2017,7 +2031,7 @@ def _chunk_text(chunk) -> str:
     return "".join(part.get("text", "") for part in content if isinstance(part, dict))
 
 
-@app.post("/api/v1/query/stream", dependencies=[Depends(verify_api_key)])
+@app.post("/api/v1/query/stream", dependencies=[Depends(verify_api_key), Depends(old_account_link)])
 @limiter.limit("10/minute")
 async def query_stream(
     request: Request,

@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { auth } from "@clerk/nextjs/server";
-
 import { proxyToBackend } from "@/lib/backendProxy";
+import { getCaller } from "@/lib/currentCaller";
 
 export const maxDuration = 60;
 
@@ -12,7 +11,7 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { userId } = await auth();
+  const { userId, emailSha256 } = await getCaller();
   if (!userId) {
     return NextResponse.json({ detail: "Conversation not found." }, { status: 404 });
   }
@@ -22,6 +21,7 @@ export async function GET(
     method: "GET",
     userId,
     isAdmin: false,
+    emailSha256,
   });
 }
 
@@ -30,7 +30,7 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { userId } = await auth();
+  const { userId, emailSha256 } = await getCaller();
   if (!userId) {
     return NextResponse.json({ detail: "Conversation not found." }, { status: 404 });
   }
@@ -40,5 +40,6 @@ export async function DELETE(
     method: "DELETE",
     userId,
     isAdmin: false,
+    emailSha256,
   });
 }

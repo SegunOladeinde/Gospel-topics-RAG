@@ -128,7 +128,7 @@ class ChatConversation(Base):
     __table_args__ = (Index("ix_chat_conversations_user_updated", "user_id", "updated_at"),)
 
     id = Column(String, primary_key=True, default=_new_id)
-    user_id = Column(String, nullable=False)  # Clerk user id
+    user_id = Column(String, nullable=False)  # the signed-in user's id (Supabase Auth)
     title = Column(String, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -177,6 +177,24 @@ class AiCostLog(Base):
     is_admin = Column(Boolean, nullable=False, default=False, server_default=false())
 
 
+class LegacyAccount(Base):
+    """A user's account from the old sign-in service (Clerk), waiting to be
+    moved to their new one. Holds a one-way SHA-256 fingerprint of each
+    VERIFIED email the old account had, never the email itself. The first
+    time someone signs in with a verified email of the same fingerprint, the
+    old account's chats, usage and cost rows move to their new user id
+    (legacy_accounts.py), and the fingerprint is erased."""
+
+    __tablename__ = "legacy_accounts"
+
+    id = Column(String, primary_key=True, default=_new_id)
+    old_user_id = Column(String, nullable=False, index=True)
+    email_sha256 = Column(String, nullable=True, index=True)
+    linked_user_id = Column(String, nullable=True)
+    linked_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
 class CachedAnswer(Base):
     """A verified answer to a first question, reused for the same question (src/backend/answer_cache.py)."""
 
@@ -193,7 +211,8 @@ class CachedAnswer(Base):
 # Tables in Supabase's public schema are reachable through its REST API with
 # the public anon key unless row-level security is on. With RLS on and no
 # policies, only the backend (connecting as the table owner) can use them.
-RLS_TABLES = ("user_query_logs", "chat_conversations", "chat_messages", "ai_cost_logs", "answer_cache")
+RLS_TABLES = ("user_query_logs", "chat_conversations", "chat_messages", "ai_cost_logs", "answer_cache",
+              "legacy_accounts")
 
 
 def enable_row_level_security(engine) -> None:

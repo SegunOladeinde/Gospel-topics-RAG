@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { auth } from "@clerk/nextjs/server";
-
 import { proxyToBackend, QUERY_BACKEND_TIMEOUT_MS } from "@/lib/backendProxy";
-import { checkIsAdmin } from "@/lib/currentUserIsAdmin";
+import { getCaller } from "@/lib/currentCaller";
 
 // The most the Hobby plan allows with Fluid compute (on by default for new
 // projects): a Render cold start plus the whole answer streaming through.
@@ -23,13 +21,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ detail: "Invalid JSON body." }, { status: 400 });
   }
 
-  const { userId } = await auth();
+  const { userId, isAdmin, emailSha256 } = await getCaller();
   return proxyToBackend(request.headers, {
     path: ["query", "stream"],
     method: "POST",
     body,
     userId,
-    isAdmin: await checkIsAdmin(userId),
+    isAdmin,
+    emailSha256,
     stream: true,
     signal: request.signal,
     timeoutMs: QUERY_BACKEND_TIMEOUT_MS,
