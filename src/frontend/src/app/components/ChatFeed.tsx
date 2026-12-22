@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { CircleAlert } from "lucide-react";
-import { SignInButton } from "@clerk/nextjs";
+import { useAuth } from "./auth/AuthProvider";
 import { MessageBubble } from "./MessageBubble";
 import type { Message } from "../types";
 import { limitMessage, type ChatError } from "@/lib/usage";
@@ -27,17 +27,20 @@ function Thinking() {
 }
 
 function ErrorNote({ error }: { error: ChatError }) {
+    const { openSignIn } = useAuth();
     return (
         <div role="alert" className="flex gap-3 rounded-r-md border border-l-4 border-rule border-l-error bg-leaf px-4 py-3.5 text-[15.5px] text-ink">
             <CircleAlert size={18} className="mt-0.5 shrink-0 text-error" aria-hidden="true" />
             {error.code === "GUEST_LIMIT_REACHED" ? (
                 <div className="flex flex-col items-start gap-3">
                     <p>{limitMessage(error)}</p>
-                    <SignInButton mode="modal">
-                        <button type="button" className="min-h-11 rounded-md bg-blue px-4 text-[15px] font-semibold text-paper hover:opacity-90 sm:min-h-9">
-                            Sign in to continue
-                        </button>
-                    </SignInButton>
+                    <button
+                        type="button"
+                        onClick={() => openSignIn("guest_limit")}
+                        className="min-h-11 rounded-md bg-blue px-4 text-[15px] font-semibold text-paper hover:opacity-90 sm:min-h-9"
+                    >
+                        Sign in to continue
+                    </button>
                 </div>
             ) : error.code === "USER_LIMIT_REACHED" ? (
                 <p>{limitMessage(error)}</p>

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { useAuth, useClerk } from "@clerk/nextjs";
+import { useAuth } from "../components/auth/AuthProvider";
 import type { ConversationSummary, Message, SourceLink } from "../types";
 import {
     toChatError,
@@ -61,8 +61,9 @@ async function fetchUsage(): Promise<Usage | null | undefined> {
 // they survive reloads and "New chat" never loses the previous one. Guests'
 // chats are kept for the life of the tab only.
 export function useChat() {
-    const { isLoaded, isSignedIn, userId } = useAuth();
-    const { openSignIn } = useClerk();
+    const { user, isLoaded, openSignIn } = useAuth();
+    const isSignedIn = !!user;
+    const userId = user?.id ?? null;
 
     const [messages, setMessages] = useState<Message[]>([]);
     const [conversationId, setConversationId] = useState<string | null>(null);
@@ -264,7 +265,7 @@ export function useChat() {
                 const data = await res.json().catch(() => null);
                 const chatError = toChatError(res.status, data);
                 if (data?.usage) setUsage(data.usage);
-                if (chatError.code === "GUEST_LIMIT_REACHED") openSignIn();
+                if (chatError.code === "GUEST_LIMIT_REACHED") openSignIn("guest_limit");
                 throw chatError;
             }
 

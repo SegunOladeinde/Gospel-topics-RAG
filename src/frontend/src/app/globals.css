@@ -9,7 +9,7 @@
 /*
   "Study desk" palette. Every text colour here meets WCAG AA (4.5:1) on all
   three backgrounds (paper, leaf, paper-deep), in light and dark; see the
-  ratios in the redesign PR. Keep src/app/theme.ts (Clerk's modal) in step.
+  ratios in the redesign PR.
 */
 :root {
   --paper: #EFE8D8;       /* page */

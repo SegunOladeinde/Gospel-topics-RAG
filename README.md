@@ -251,9 +251,10 @@ All of these fit a 512 MB instance with `WEB_CONCURRENCY=1`. Each extra uvicorn 
 |---|---|
 | `BACKEND_URL` | `https://gospel-topics-rag.onrender.com/api/v1/query`, the **full endpoint path**, not just the host |
 | `BACKEND_API_KEY` | same value as `APP_API_KEY` on Render |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk publishable key (`pk_live_…` for production) |
-| `CLERK_SECRET_KEY` | Clerk secret key (`sk_live_…` for production) |
-| `ADMIN_EMAILS` | Optional. Comma-separated emails (case-insensitive, spaces ignored) whose users get unlimited questions, e.g. `you@example.com,other@example.com`. Only **verified** Clerk email addresses count. Unset or empty means nobody is an admin |
+| `NEXT_PUBLIC_SUPABASE_URL` | The Supabase project URL (Project Settings → API) |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The project's publishable key (`sb_publishable_…`, Project Settings → API Keys). Public by design |
+| `NEXT_PUBLIC_EMAIL_SIGNIN_ENABLED` | Optional, default off. `true` adds "Email me a sign-in link" to the sign-in window. Turn it on only after setting Supabase's Magic Link and Confirm signup templates to `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email` and custom SMTP (the built-in email only reaches project members). Redeploy after changing it |
+| `ADMIN_EMAILS` | Optional. Comma-separated emails (case-insensitive, spaces ignored) whose users get unlimited questions, e.g. `you@example.com,other@example.com`. Only a **verified** email counts (Google sign-in, or an opened sign-in link). Unset or empty means nobody is an admin |
 
 Admins: `/api/query` checks the signed-in user's verified emails against `ADMIN_EMAILS` and, for a match, sends `X-User-Role: admin` to the backend, which then skips the daily question limit (the 10/minute burst limit still applies). Any `X-User-Role` sent by the browser is dropped. Admin questions are still logged in `user_query_logs` with `is_admin = true`, and those rows never count toward a limit. Admins see an "Admin · unlimited" badge next to their avatar.
 

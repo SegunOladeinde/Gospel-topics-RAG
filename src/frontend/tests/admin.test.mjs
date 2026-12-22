@@ -1,13 +1,23 @@
 // Tests for src/lib/admin.ts. Run with `npm test` (node --test; Node strips
 // the TypeScript types itself, so no test framework is needed).
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { describe, it } from "node:test";
 
-import { buildBackendHeaders, isAdminUser, parseAdminEmails } from "../src/lib/admin.ts";
+import {
+  GUEST,
+  buildBackendHeaders,
+  callerFor,
+  isAdminUser,
+  parseAdminEmails,
+  safeNextPath,
+  verifiedEmail,
+} from "../src/lib/admin.ts";
 
-const verified = (emailAddress) => ({ emailAddress, verification: { status: "verified" } });
-const unverified = (emailAddress) => ({ emailAddress, verification: { status: "unverified" } });
-const user = (...emailAddresses) => ({ emailAddresses });
+// Supabase users: email_confirmed_at is set once the address is proven.
+const verified = (email, id = "8f2c-uuid") => ({ id, email, email_confirmed_at: "2026-12-22T10:00:00Z" });
+const unverified = (email, id = "8f2c-uuid") => ({ id, email, email_confirmed_at: null });
+const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 
 describe("parseAdminEmails", () => {
   it("trims, lowercases and drops blanks", () => {
@@ -28,38 +38,72 @@ describe("isAdminUser", () => {
   const env = "admin@example.com, second@example.com";
 
   it("is true for a verified email in ADMIN_EMAILS, case-insensitively", () => {
-    assert.equal(isAdminUser(user(verified("Admin@Example.COM")), env), true);
-  });
-
-  it("checks every email address on the account", () => {
-    assert.equal(isAdminUser(user(verified("me@else.com"), verified("second@example.com")), env), true);
+    assert.equal(isAdminUser(verified("Admin@Example.COM"), env), true);
+    assert.equal(isAdminUser(verified("second@example.com"), env), true);
   });
 
   it("is false for an unverified matching email", () => {
-    assert.equal(isAdminUser(user(unverified("admin@example.com")), env), false);
-    assert.equal(
-      isAdminUser(user({ emailAddress: "admin@example.com", verification: null }), env),
-      false
-    );
-  });
-
-  it("is false when only an unverified address matches, even next to a verified one", () => {
-    assert.equal(isAdminUser(user(verified("me@else.com"), unverified("admin@example.com")), env), false);
+    assert.equal(isAdminUser(unverified("admin@example.com"), env), false);
+    assert.equal(isAdminUser({ id: "u", email: "admin@example.com" }, env), false);
   });
 
   it("is false for a verified email that isn't listed", () => {
-    assert.equal(isAdminUser(user(verified("someone@example.com")), env), false);
+    assert.equal(isAdminUser(verified("someone@example.com"), env), false);
   });
 
   it("makes nobody admin when ADMIN_EMAILS is empty or unset", () => {
     for (const empty of [undefined, "", "  ", ","]) {
-      assert.equal(isAdminUser(user(verified("admin@example.com")), empty), false);
+      assert.equal(isAdminUser(verified("admin@example.com"), empty), false);
     }
   });
 
   it("is false with no signed-in user", () => {
     assert.equal(isAdminUser(null, env), false);
     assert.equal(isAdminUser(undefined, env), false);
+  });
+});
+
+describe("callerFor (who the backend is told is asking)", () => {
+  const env = "admin@example.com";
+
+  it("is a guest when nobody is signed in, or after signing out", () => {
+    assert.deepEqual(callerFor(null, env, sha256), GUEST);
+    assert.deepEqual(callerFor(undefined, env, sha256), GUEST);
+  });
+
+  it("is the Supabase user id once signed in, with the verified email's fingerprint", () => {
+    assert.deepEqual(callerFor(verified("Me@Example.com", "user-uuid"), env, sha256), {
+      userId: "user-uuid",
+      isAdmin: false,
+      emailSha256: sha256("me@example.com"),
+    });
+  });
+
+  it("marks a verified ADMIN_EMAILS user as admin", () => {
+    assert.equal(callerFor(verified("admin@example.com"), env, sha256).isAdmin, true);
+  });
+
+  it("gives an unverified email no admin role and no fingerprint (nothing to relink)", () => {
+    const caller = callerFor(unverified("admin@example.com", "u2"), env, sha256);
+    assert.deepEqual(caller, { userId: "u2", isAdmin: false, emailSha256: null });
+  });
+
+  it("verifiedEmail lowercases and needs a confirmation", () => {
+    assert.equal(verifiedEmail(verified(" Me@X.COM ")), "me@x.com");
+    assert.equal(verifiedEmail(unverified("me@x.com")), null);
+  });
+});
+
+describe("safeNextPath (after the sign-in link)", () => {
+  it("keeps paths on this site", () => {
+    assert.equal(safeNextPath("/"), "/");
+    assert.equal(safeNextPath("/privacy"), "/privacy");
+  });
+
+  it("refuses other sites and odd values", () => {
+    for (const bad of ["https://evil.example", "//evil.example", "/\\evil.example", "evil", "", null, undefined]) {
+      assert.equal(safeNextPath(bad), "/");
+    }
   });
 });
 
@@ -70,6 +114,7 @@ describe("buildBackendHeaders", () => {
       "x-user-id": "someone_else",
       "x-api-key": "browser-supplied",
       "x-forwarded-for": "203.0.113.7",
+      "x-user-email-sha256": "f".repeat(64),
     });
 
   it("ignores a spoofed X-User-Role from the browser", () => {
@@ -85,6 +130,21 @@ describe("buildBackendHeaders", () => {
     assert.equal(headers["X-API-Key"], "server-key");
     assert.equal(headers["X-User-Id"], "");
     assert.equal(headers["X-Forwarded-For"], "203.0.113.7");
+  });
+
+  it("never forwards the browser's email fingerprint", () => {
+    const headers = buildBackendHeaders(spoofed(), { apiKey: "k", userId: null, isAdmin: false });
+    assert.equal(
+      Object.keys(headers).some((name) => name.toLowerCase() === "x-user-email-sha256"),
+      false
+    );
+  });
+
+  it("sends the server's fingerprint only for a signed-in user", () => {
+    const signedIn = buildBackendHeaders(new Headers(), { apiKey: "k", userId: "u", isAdmin: false, emailSha256: "abc" });
+    assert.equal(signedIn["X-User-Email-Sha256"], "abc");
+    const guest = buildBackendHeaders(new Headers(), { apiKey: "k", userId: null, isAdmin: false, emailSha256: "abc" });
+    assert.equal(guest["X-User-Email-Sha256"], undefined);
   });
 
   it("sets X-User-Role: admin only when the server decided so", () => {

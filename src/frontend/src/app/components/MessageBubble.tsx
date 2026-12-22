@@ -2,10 +2,10 @@
 import { useMemo, type MouseEvent } from "react";
 import { Check, Info } from "lucide-react";
 import ReactMarkdown, { type Components } from "react-markdown";
-import { SignInButton } from "@clerk/nextjs";
 import type { Message, SourceLink } from "../types";
 import { NOT_VERIFIED_NOTE, searchNoticeMessage, type PassageCard } from "@/lib/usage";
 import { annotate, type Footnote } from "@/lib/footnotes";
+import { useAuth } from "./auth/AuthProvider";
 import { CopyButton } from "./CopyButton";
 
 interface Props {
@@ -76,6 +76,7 @@ function Footnotes({ footnotes, index }: { footnotes: Footnote[]; index: number 
 
 // Passage search mode: why there's no AI answer (a ribbon bookmark), then the passages.
 function PassageSearch({ message }: { message: Message }) {
+    const { openSignIn } = useAuth();
     const passages: PassageCard[] = message.passages ?? [];
     return (
         <div>
@@ -85,11 +86,13 @@ function PassageSearch({ message }: { message: Message }) {
             >
                 <p className="max-w-[46ch] font-serif text-[16.5px] italic leading-normal text-ink">{searchNoticeMessage(message.notice)}</p>
                 {message.notice?.reason === "guest_limit" && (
-                    <SignInButton mode="modal">
-                        <button type="button" className="min-h-11 rounded-md bg-blue px-4 text-[15px] font-semibold text-paper hover:opacity-90 sm:min-h-9">
-                            Sign in
-                        </button>
-                    </SignInButton>
+                    <button
+                        type="button"
+                        onClick={() => openSignIn("guest_limit")}
+                        className="min-h-11 rounded-md bg-blue px-4 text-[15px] font-semibold text-paper hover:opacity-90 sm:min-h-9"
+                    >
+                        Sign in
+                    </button>
                 )}
             </div>
             {passages.length === 0 ? (
