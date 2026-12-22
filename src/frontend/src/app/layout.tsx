@@ -1,61 +1,31 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import { Providers } from "./providers";
-import { AuthControls } from "./components/AuthControls";
+import { literata, sourceSans } from "./fonts";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
-  title: "Gospel Topics RAG",
-  description:
-    "Doctrinal Q&A grounded in LDS source texts, powered by AI retrieval-augmented generation.",
+  title: "Gospel Study Companion",
+  description: "Gospel answers, footnoted from Church sources.",
 };
 
-// Ensures the mobile browser doesn't zoom, and that the layout fills the full
-// dynamic viewport (including behind Safari's URL bar on iOS).
+// On phones the on-screen keyboard shrinks the layout instead of covering it,
+// so the question box stays visible above it.
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
+  interactiveWidget: "resizes-content",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#EFE8D8" },
+    { media: "(prefers-color-scheme: dark)", color: "#1E1B16" },
+  ],
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} min-h-full antialiased`}
-      suppressHydrationWarning
-    >
-      <body
-        className="bg-slate-50 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-violet-100 via-white to-blue-50 dark:bg-[#0a0a0f] dark:bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] dark:from-violet-900/20 dark:via-[#0a0a0f] dark:to-[#0a0a0f] text-slate-800 dark:text-neutral-100 antialiased min-h-full overflow-hidden"
-        suppressHydrationWarning
-      >
-        <Providers>
-          {/*
-            AuthControls is placed first inside Providers so it has access to
-            ClerkProvider context (required for Show / useAuth hooks).
-
-            Its position:fixed + z-[100] in AuthControls.tsx makes it render
-            at the top-right of the viewport regardless of DOM nesting — CSS
-            fixed positioning escapes overflow/stacking contexts visually.
-            React context nesting and CSS stacking contexts are separate concerns.
-          */}
-          <AuthControls />
-          {children}
-        </Providers>
+    <html lang="en" className={`${literata.variable} ${sourceSans.variable} antialiased`} suppressHydrationWarning>
+      <body className="bg-paper font-sans text-ink" suppressHydrationWarning>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );
 }
-

@@ -1,38 +1,27 @@
 "use client";
 import { useTheme } from "next-themes";
-import { Sun, Moon } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { useSyncExternalStore } from "react";
 
 // false during SSR and hydration, true afterwards, so the theme-dependent
 // button only renders once next-themes knows the real theme.
 const subscribe = () => () => {};
 
-export function ThemeToggle({ iconOnly = false }: { iconOnly?: boolean }) {
-    const { theme, setTheme } = useTheme();
+export function ThemeToggle() {
+    const { resolvedTheme, setTheme } = useTheme();
     const mounted = useSyncExternalStore(subscribe, () => true, () => false);
+    if (!mounted) return <span className="h-11" aria-hidden="true" />;
 
-    if (!mounted) return null;
-
-    const isDark = theme === "dark";
-
+    const isDark = resolvedTheme === "dark";
     return (
         <button
+            type="button"
             onClick={() => setTheme(isDark ? "light" : "dark")}
             aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-            className="flex items-center gap-2 rounded-lg p-2 text-slate-500 transition-all duration-200 
-        hover:bg-black/5 hover:text-slate-800 
-        dark:text-neutral-400 dark:hover:bg-white/[0.08] dark:hover:text-neutral-200"
+            className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm text-ink-soft hover:bg-paper-deep hover:text-ink"
         >
-            {isDark ? (
-                <Sun size={15} className="text-amber-300 shrink-0" />
-            ) : (
-                <Moon size={15} className="text-[#7c6cfc] shrink-0" />
-            )}
-            {!iconOnly && (
-                <span className="text-xs font-medium">
-                    {isDark ? "Light Mode" : "Dark Mode"}
-                </span>
-            )}
+            {isDark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+            {isDark ? "Light mode" : "Dark mode"}
         </button>
     );
 }

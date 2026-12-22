@@ -1,56 +1,109 @@
 "use client";
-import { Info, Search, ShieldCheck } from "lucide-react";
-import ReactMarkdown from "react-markdown";
+import { useMemo, type MouseEvent } from "react";
+import { Check, Info } from "lucide-react";
+import ReactMarkdown, { type Components } from "react-markdown";
+import { SignInButton } from "@clerk/nextjs";
 import type { Message, SourceLink } from "../types";
 import { NOT_VERIFIED_NOTE, searchNoticeMessage, type PassageCard } from "@/lib/usage";
+import { annotate, type Footnote } from "@/lib/footnotes";
 import { CopyButton } from "./CopyButton";
 
 interface Props {
     message: Message;
+    // Its place in the chat, so footnote ids are unique on the page.
+    index: number;
 }
 
-const CHIP_CLASS =
-    "rounded-lg border border-[#7c6cfc]/30 bg-[#7c6cfc]/10 backdrop-blur-md px-3 py-1 text-xs font-medium text-[#7c6cfc] dark:text-[#a599ff] dark:border-[#7c6cfc]/40 dark:bg-[#7c6cfc]/20";
+const footnoteId = (index: number, letter: string) => `fn-${index}-${letter}`;
 
-// Passage search mode: why there's no AI answer, then the passages as cards.
-function PassageSearch({ message }: Props) {
+const prefersReducedMotion = () =>
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Scrolls to a footnote and moves focus there (which also marks it briefly).
+function jumpTo(event: MouseEvent<HTMLAnchorElement>, id: string) {
+    const target = document.getElementById(id);
+    if (!target) return;
+    event.preventDefault();
+    target.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+    target.focus({ preventScroll: true });
+}
+
+function GospelLibraryLink({ url }: { url: string | null }) {
+    if (!url) return <span className="text-sm text-ink-soft">No link available for this source</span>;
+    return (
+        <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center gap-1 font-sans text-[15px] font-semibold text-blue underline decoration-1 underline-offset-[3px] hover:decoration-2 sm:min-h-0"
+        >
+            Open in Gospel Library <span aria-hidden="true">↗</span>
+            <span className="sr-only"> (opens in a new tab)</span>
+        </a>
+    );
+}
+
+// The sources under an answer, lettered to match the answer's footnotes.
+function Footnotes({ footnotes, index }: { footnotes: Footnote[]; index: number }) {
+    return (
+        <div className="mt-7">
+            <hr aria-hidden="true" className="mb-4 h-0.5 w-14 border-0 bg-gilt" />
+            <ol aria-label="Sources" className="space-y-1">
+                {footnotes.map((note) => (
+                    <li
+                        key={note.letter}
+                        id={footnoteId(index, note.letter)}
+                        tabIndex={-1}
+                        className="footnote -mx-2 grid scroll-mt-24 grid-cols-[30px_1fr] rounded-md px-2 py-2"
+                    >
+                        <span aria-hidden="true" className="font-serif text-[19px] font-bold italic leading-6 text-blue">
+                            {note.letter}
+                        </span>
+                        <div className="font-serif text-[16px] leading-6">
+                            <span className="sr-only">Footnote {note.letter}: </span>
+                            <span className="font-[650] text-ink">{note.title}</span>
+                            {note.collection && <span className="text-ink-soft">. {note.collection}</span>}
+                            <div className="mt-0.5">
+                                <GospelLibraryLink url={note.url} />
+                            </div>
+                        </div>
+                    </li>
+                ))}
+            </ol>
+        </div>
+    );
+}
+
+// Passage search mode: why there's no AI answer (a ribbon bookmark), then the passages.
+function PassageSearch({ message }: { message: Message }) {
     const passages: PassageCard[] = message.passages ?? [];
     return (
-        <div className="relative z-10">
-            <p className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
-                <Search size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
-                <span>{searchNoticeMessage(message.notice)}</span>
-            </p>
+        <div>
+            <div
+                role="status"
+                className="mb-7 flex flex-wrap items-center justify-between gap-3 rounded-r-md border border-l-4 border-rule border-l-gilt bg-leaf px-4 py-3.5"
+            >
+                <p className="max-w-[46ch] font-serif text-[16.5px] italic leading-normal text-ink">{searchNoticeMessage(message.notice)}</p>
+                {message.notice?.reason === "guest_limit" && (
+                    <SignInButton mode="modal">
+                        <button type="button" className="min-h-11 rounded-md bg-blue px-4 text-[15px] font-semibold text-paper hover:opacity-90 sm:min-h-9">
+                            Sign in
+                        </button>
+                    </SignInButton>
+                )}
+            </div>
             {passages.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-600 dark:text-neutral-400">No passages matched this question.</p>
+                <p className="font-serif text-[17px] text-ink-soft">No passages matched this question. Try asking it another way.</p>
             ) : (
-                <ol className="mt-3 space-y-2">
+                <ol aria-label="Passages">
                     {passages.map((passage) => (
-                        <li
-                            key={passage.id}
-                            className="rounded-xl border border-white/70 bg-white/50 px-4 py-3 dark:border-white/[0.06] dark:bg-white/[0.03]"
-                        >
-                            <div className="text-xs font-medium text-[#7c6cfc] dark:text-[#a599ff]">{passage.label}</div>
-                            <div className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white">
-                                {passage.url ? (
-                                    <a href={passage.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                                        {passage.title}
-                                    </a>
-                                ) : (
-                                    passage.title
-                                )}
+                        <li key={passage.id} className="border-t border-rule pb-5 pt-4">
+                            <p className="font-serif text-[15px] italic text-ink-soft">{passage.label}</p>
+                            <h3 className="mt-0.5 font-serif text-[18px] font-[650] leading-snug text-ink">{passage.title}</h3>
+                            <p className="mt-1.5 font-serif text-[17px] leading-[1.65] text-ink">{passage.excerpt}</p>
+                            <div className="mt-1.5">
+                                <GospelLibraryLink url={passage.url} />
                             </div>
-                            <p className="mt-1 text-sm leading-relaxed text-slate-700 dark:text-neutral-300">{passage.excerpt}</p>
-                            {passage.url && (
-                                <a
-                                    href={passage.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="mt-1 inline-block text-xs text-[#7c6cfc] underline dark:text-[#9b8dff]"
-                                >
-                                    Read it on churchofjesuschrist.org
-                                </a>
-                            )}
                         </li>
                     ))}
                 </ol>
@@ -59,112 +112,97 @@ function PassageSearch({ message }: Props) {
     );
 }
 
-export function MessageBubble({ message }: Props) {
-    const isUser = message.role === "user";
+// The answer's text, styled like a page of scripture, with footnote letters.
+function AnswerText({ markdown, footnotes, index }: { markdown: string; footnotes: Footnote[]; index: number }) {
+    const components: Components = useMemo(
+        () => ({
+            a: ({ href, children }) => {
+                const letter = href?.startsWith("#fn-") ? href.slice(4) : null;
+                const note = letter ? footnotes.find((f) => f.letter === letter) : undefined;
+                if (letter && note) {
+                    const id = footnoteId(index, letter);
+                    return (
+                        <sup className="ml-px mr-0.5 text-[0.8em]">
+                            <a
+                                href={`#${id}`}
+                                onClick={(event) => jumpTo(event, id)}
+                                aria-label={`Footnote ${letter}: ${note.title}`}
+                                className="footnote-ref font-serif font-bold italic text-blue no-underline hover:underline"
+                            >
+                                {children}
+                            </a>
+                        </sup>
+                    );
+                }
+                return (
+                    <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue underline underline-offset-[3px]">
+                        {children}
+                    </a>
+                );
+            },
+        }),
+        [footnotes, index],
+    );
+    return (
+        <div
+            className="break-words font-serif text-[17.5px] leading-[1.72] text-ink sm:text-[18.5px]
+              [&_blockquote]:my-4 [&_blockquote]:border-l-2 [&_blockquote]:border-gilt [&_blockquote]:pl-4 [&_blockquote]:italic
+              [&_h1]:mb-2 [&_h1]:mt-5 [&_h1]:text-[1.1em] [&_h1]:font-[650] [&_h2]:mb-2 [&_h2]:mt-5 [&_h2]:text-[1.05em] [&_h2]:font-[650]
+              [&_h3]:mb-1.5 [&_h3]:mt-4 [&_h3]:font-[650] [&_li]:my-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6
+              [&_p]:mb-[1em] [&_p:last-child]:mb-0 [&_strong]:font-[650] [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6"
+        >
+            <ReactMarkdown components={components}>{markdown}</ReactMarkdown>
+        </div>
+    );
+}
+
+export function MessageBubble({ message, index }: Props) {
     // A backend without source_links yet: show the bare ids as plain text
     // rather than linking them, since relative links 404.
-    const sourceLinks: SourceLink[] =
-        message.sourceLinks ??
-        (message.sources ?? []).map((id) => ({ id, label: id, url: null }));
+    const sourceLinks: SourceLink[] = useMemo(
+        () => message.sourceLinks ?? (message.sources ?? []).map((id) => ({ id, label: id, url: null })),
+        [message.sourceLinks, message.sources],
+    );
+    const text = message.content || (message.stopped ? "_Stopped before an answer arrived._" : "");
+    const { markdown, footnotes } = useMemo(() => annotate(text, sourceLinks), [text, sourceLinks]);
+
+    if (message.role === "user") {
+        const long = message.content.length > 140;
+        return (
+            <h2
+                className={`whitespace-pre-wrap text-balance font-serif font-[650] leading-tight tracking-[-0.01em] text-ink
+                  ${long ? "text-[20px] sm:text-[22px]" : "text-[24px] sm:text-[29px]"}`}
+            >
+                {message.content}
+            </h2>
+        );
+    }
+
+    if (message.kind === "search") return <PassageSearch message={message} />;
 
     return (
-        <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-            <div
-                className={`relative max-w-[92%] sm:max-w-[82%] rounded-2xl px-5 py-4 ${isUser
-                    ? // User bubble
-                    "rounded-br-sm bg-gradient-to-br from-[#8d7cff] to-[#6b58ff] text-white shadow-md shadow-[#7c6cfc]/20 ring-1 ring-inset ring-white/20"
-                    : // Assistant card
-                    "rounded-bl-sm border" +
-                    /* Light: Heavy glass */
-                    " border-white/80 bg-white/40 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.06)] text-slate-800" +
-                    /* Dark: Smoked glass */
-                    " dark:border-white/[0.05] dark:bg-white/[0.02] dark:backdrop-blur-2xl dark:text-neutral-100"
-                    }`}
-            >
-                {isUser ? (
-                    <p className="whitespace-pre-wrap text-[15px] leading-relaxed relative z-10">
-                        {message.content}
-                    </p>
-                ) : message.kind === "search" ? (
-                    <PassageSearch message={message} />
-                ) : (
-                    <div
-                        className="
-              relative z-10 max-w-none text-[15px] leading-relaxed break-words
-              [&_p]:my-2 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0
-              [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5
-              [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5
-              [&_li]:my-0.5
-              [&_h1]:my-2 [&_h1]:text-base [&_h1]:font-semibold text-slate-900 dark:text-white
-              [&_h2]:my-2 [&_h2]:text-base [&_h2]:font-semibold text-slate-900 dark:text-white
-              [&_h3]:my-1.5 [&_h3]:text-sm [&_h3]:font-semibold text-slate-900 dark:text-white
-              [&_strong]:font-semibold [&_strong]:text-slate-900 dark:[&_strong]:text-white
-              [&_a]:text-[#7c6cfc] [&_a]:underline dark:[&_a]:text-[#9b8dff]
-              [&_code]:rounded-md [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[13px]
-              [&_code]:bg-white/50 [&_code]:text-slate-800
-              dark:[&_code]:bg-white/[0.05] dark:[&_code]:text-neutral-300 dark:[&_code]:border dark:[&_code]:border-white/10
-              [&_blockquote]:my-3 [&_blockquote]:border-l-[3px] [&_blockquote]:pl-4
-              [&_blockquote]:border-slate-400/50 [&_blockquote]:text-slate-600
-              dark:[&_blockquote]:border-[#7c6cfc]/50 dark:[&_blockquote]:text-neutral-300 dark:[&_blockquote]:bg-white/[0.02] dark:[&_blockquote]:py-1 dark:[&_blockquote]:pr-2 dark:[&_blockquote]:rounded-r-md
-            "
+        <article aria-label="Answer">
+            <AnswerText markdown={markdown} footnotes={footnotes} index={index} />
+            {footnotes.length > 0 && <Footnotes footnotes={footnotes} index={index} />}
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-soft">
+                {message.verified && !message.streaming && (
+                    <span className="inline-flex items-center gap-1.5" title="Every statement in this answer was checked against the sources shown.">
+                        <Check size={16} className="text-blue" aria-hidden="true" />
+                        Checked against these sources
+                    </span>
+                )}
+                {message.checkFailed && !message.verified && !message.streaming && (
+                    <span
+                        className="inline-flex items-center gap-1.5 font-semibold text-gilt-text"
+                        title="The automatic check of this answer against its sources couldn't run."
                     >
-                        <ReactMarkdown>
-                            {message.content || (message.stopped ? "_Stopped before an answer arrived._" : "")}
-                        </ReactMarkdown>
-                    </div>
+                        <Info size={16} aria-hidden="true" />
+                        {NOT_VERIFIED_NOTE}
+                    </span>
                 )}
-
-                {/* Source pills — assistant only */}
-                {!isUser && sourceLinks.length > 0 && (
-                    <div className="relative z-10 mt-4 flex flex-wrap gap-2 border-t pt-4 border-white/60 dark:border-white/[0.05]">
-                        {sourceLinks.map((link, i) =>
-                            link.url ? (
-                                <a
-                                    key={i}
-                                    href={link.url}
-                                    title={link.id}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className={`${CHIP_CLASS} hover:opacity-80 transition-opacity`}
-                                >
-                                    {link.label}
-                                </a>
-                            ) : (
-                                <span key={i} title={link.id} className={CHIP_CLASS}>
-                                    {link.label}
-                                </span>
-                            )
-                        )}
-                    </div>
-                )}
-
-                {!isUser && message.kind !== "search" && (
-                    <div className="relative z-10 mt-3 -mb-1.5 -mr-2 flex items-center justify-end gap-2">
-                        {message.verified && !message.streaming && (
-                            <span
-                                className="mr-auto inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400"
-                                title="Every statement in this answer was checked against the sources shown."
-                            >
-                                <ShieldCheck size={13} aria-hidden="true" />
-                                Verified against sources
-                            </span>
-                        )}
-                        {message.checkFailed && !message.verified && !message.streaming && (
-                            <span
-                                className="mr-auto inline-flex items-center gap-1 text-xs text-amber-700 dark:text-amber-300"
-                                title="The automatic check of this answer against its sources couldn't run."
-                            >
-                                <Info size={13} aria-hidden="true" />
-                                {NOT_VERIFIED_NOTE}
-                            </span>
-                        )}
-                        {message.stopped && message.content && (
-                            <span className="text-xs text-slate-500 dark:text-neutral-500">Stopped</span>
-                        )}
-                        <CopyButton text={message.content} disabled={message.streaming || !message.content} />
-                    </div>
-                )}
+                {message.stopped && message.content && <span className="italic">Stopped</span>}
+                <CopyButton text={message.content} disabled={message.streaming || !message.content} />
             </div>
-        </div>
+        </article>
     );
 }
