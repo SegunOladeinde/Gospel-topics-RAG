@@ -17,12 +17,16 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from dotenv import load_dotenv  # noqa: E402
+from dotenv import load_dotenv
 
 load_dotenv(PROJECT_ROOT / ".env")
 
-from src.backend.retrieval.keyword import content_words, query_tokens  # noqa: E402
-from src.backend.main import collect_unique_sources, describe_source, load_retriever  # noqa: E402
+from src.backend.main import (
+    collect_unique_sources,
+    describe_source,
+    load_retriever,
+)
+from src.backend.retrieval.keyword import content_words, query_tokens
 
 SAMPLE_QUESTIONS = [
     "What is baptism?",

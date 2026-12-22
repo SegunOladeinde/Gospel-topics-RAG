@@ -14,9 +14,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 import src.backend.main as backend
+from src.backend.main import BM25_INDEX_PATH, INDEX_DIR, app, index_chunk_counts
 from src.backend.retrieval import HybridRetriever, Retriever
 from src.backend.retrieval.keyword import KeywordSearch
-from src.backend.main import BM25_INDEX_PATH, INDEX_DIR, app, index_chunk_counts
 
 
 def test_index_files_are_present():
@@ -58,9 +58,8 @@ def test_startup_survives_a_failing_index_count(monkeypatch, real_startup, caplo
         raise AttributeError("simulated: wrapper has no such attribute")
 
     monkeypatch.setattr(backend, "index_chunk_counts", broken)
-    with caplog.at_level(logging.WARNING, logger="src.backend.main"):
-        with TestClient(app) as client:
-            assert client.get("/health").json()["indexes_loaded"] is True
+    with caplog.at_level(logging.WARNING, logger="src.backend.main"), TestClient(app) as client:
+        assert client.get("/health").json()["indexes_loaded"] is True
     assert "Could not count the loaded index chunks" in caplog.text
 
 
@@ -69,6 +68,5 @@ def test_real_startup_refuses_a_tampered_index(monkeypatch, real_startup, sha):
     """The integrity check still guards the real file."""
     monkeypatch.setenv("APP_API_KEY", "test-key")
     monkeypatch.setenv("BM25_INDEX_SHA256", sha)
-    with pytest.raises(Exception, match="integrity"):
-        with TestClient(app):
-            pass
+    with pytest.raises(Exception, match="integrity"), TestClient(app):
+        pass

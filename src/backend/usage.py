@@ -13,7 +13,7 @@ UI shows always matches what the limit check enforces.
   someone who stops being an admin starts with a full allowance.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -41,7 +41,7 @@ class Usage(BaseModel):
 
 def _as_utc(moment: datetime) -> datetime:
     # SQLite hands timestamps back without a timezone; Postgres keeps it.
-    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 def get_usage(
@@ -53,7 +53,7 @@ def get_usage(
     now: datetime | None = None,
 ) -> Usage:
     """Count the caller's questions. Raises SQLAlchemyError if the DB fails."""
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
 
     if is_admin:
         return Usage(is_guest=False, is_admin=True, limit=None, used=0, remaining=None, reset_at=None)
@@ -61,7 +61,7 @@ def get_usage(
     if is_guest:
         used = (
             db.query(UserQueryLog)
-            .filter(UserQueryLog.user_identifier == identifier, UserQueryLog.is_guest == True)  # noqa: E712
+            .filter(UserQueryLog.user_identifier == identifier, UserQueryLog.is_guest == True)
             .count()
         )
         return Usage(
@@ -79,8 +79,8 @@ def get_usage(
         for row in db.query(UserQueryLog.created_at)
         .filter(
             UserQueryLog.user_identifier == identifier,
-            UserQueryLog.is_guest == False,  # noqa: E712
-            UserQueryLog.is_admin == False,  # noqa: E712
+            UserQueryLog.is_guest == False,
+            UserQueryLog.is_admin == False,
             UserQueryLog.created_at >= window_start,
         )
         .order_by(UserQueryLog.created_at)

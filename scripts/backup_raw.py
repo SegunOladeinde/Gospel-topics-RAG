@@ -17,7 +17,7 @@ import hashlib
 import json
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -125,7 +125,7 @@ async def main() -> None:
         if removed:
             await storage.delete(removed)
         manifest = {
-            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "generated_at": datetime.now(UTC).isoformat(),
             "file_count": len(local),
             "total_bytes": total,
             "files": local,

@@ -60,7 +60,8 @@ class Spending:
     is_admin: bool = False
 
 
-_current: ContextVar[Spending] = ContextVar("ai_spending", default=Spending())
+# Spending is a frozen dataclass, so the shared default can't be mutated.
+_current: ContextVar[Spending] = ContextVar("ai_spending", default=Spending())  # noqa: B039
 
 
 @contextmanager
@@ -89,9 +90,9 @@ class CostLedger:
     def record(self, kind: str, model: str, input_tokens: int, output_tokens: int) -> float:
         context = _current.get()  # read here: the writer thread has its own context
         usd = estimate_usd(model, input_tokens, output_tokens)
-        row = dict(purpose=context.purpose, kind=kind, model=model, input_tokens=input_tokens,
-                   output_tokens=output_tokens, usd=usd, user_identifier=context.user_identifier,
-                   is_admin=context.is_admin)
+        row = {"purpose": context.purpose, "kind": kind, "model": model, "input_tokens": input_tokens,
+               "output_tokens": output_tokens, "usd": usd, "user_identifier": context.user_identifier,
+               "is_admin": context.is_admin}
         if self._executor is None:
             self._write(row)
         else:
@@ -103,7 +104,7 @@ class CostLedger:
             with self.session_factory() as db:
                 db.add(AiCostLog(**row))
                 db.commit()
-        except Exception:  # noqa: BLE001 - a lost row must never break an answer
+        except Exception:
             logger.warning("Couldn't log an AI cost row %s.", row, exc_info=True)
 
     def flush(self) -> None:

@@ -28,7 +28,10 @@ from langchain_openai import OpenAIEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from src.backend.retrieval.index_files import save_keyword_index, save_vector_index  # noqa: E402
+from src.backend.retrieval.index_files import (
+    save_keyword_index,
+    save_vector_index,
+)
 
 logging.basicConfig(
     level=logging.INFO,

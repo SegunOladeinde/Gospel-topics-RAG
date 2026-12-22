@@ -43,27 +43,32 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from dotenv import load_dotenv  # noqa: E402
+from dotenv import load_dotenv
 
 load_dotenv(PROJECT_ROOT / ".env")
 
-from langchain_core.embeddings import Embeddings  # noqa: E402
-from langchain_openai import ChatOpenAI, OpenAIEmbeddings  # noqa: E402
+from langchain_core.embeddings import Embeddings
+from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
-from src.backend.main import (  # noqa: E402
+from src.backend.main import (
     CHAT_MODEL,
-    keyword_drop_phrases,
     CHUNKS_PER_RETRIEVER,
     EMBEDDING_MODEL,
     INDEX_DIR,
     Message,
     describe_source,
+    keyword_drop_phrases,
     route_question,
     trim_history,
 )
-from src.backend.retrieval import load_local_retriever  # noqa: E402
-from src.backend.retrieval.keyword import GENERIC_VERBS, full_text_query  # noqa: E402
-from src.backend.retrieval.pgvector import PgvectorBm25Retriever, RestTransport, _document, fuse_with_cutoff  # noqa: E402
+from src.backend.retrieval import load_local_retriever
+from src.backend.retrieval.keyword import GENERIC_VERBS, full_text_query
+from src.backend.retrieval.pgvector import (
+    PgvectorBm25Retriever,
+    RestTransport,
+    _document,
+    fuse_with_cutoff,
+)
 
 QUESTIONS = PROJECT_ROOT / "tests" / "eval" / "questions.json"
 INPUTS = PROJECT_ROOT / "eval" / "retrieval_inputs.json"

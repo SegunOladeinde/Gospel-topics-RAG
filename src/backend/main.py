@@ -47,7 +47,8 @@ import time
 from collections import deque
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -59,9 +60,24 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_ipaddr
+from sqlalchemy import func, text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response as StarletteResponse
 
+from src.backend import answer_cache, costs
+from src.backend.answer_rules import confusable_pairs_in, remove_interpretation
+from src.backend.budget import budget_status, day_start, month_start
+from src.backend.citations import (
+    USED_MARKER,
+    Correction,
+    UsedMarkerFilter,
+    check_references,
+    split_used,
+)
+from src.backend.claims import NOT_FOUND, ClaimCheck, check_claims, declined
+from src.backend.costs import CostCallback, TrackedEmbeddings, spending
 from src.backend.database import AiCostLog, CachedAnswer, UserQueryLog, init_db
 from src.backend.history import (
     ConversationDetail,
@@ -81,18 +97,8 @@ from src.backend.retrieval import (
 )
 from src.backend.retrieval.keyword import GENERIC_VERBS, collection_phrases
 from src.backend.retrieval.refresh import KeywordIndexRefresher
-from src.backend.citations import USED_MARKER, Correction, UsedMarkerFilter, check_references, split_used
-from src.backend import answer_cache, costs
-from src.backend.budget import budget_status, day_start, month_start
-from src.backend.answer_rules import confusable_pairs_in, remove_interpretation
-from src.backend.claims import NOT_FOUND, ClaimCheck, check_claims, declined
-from src.backend.costs import CostCallback, TrackedEmbeddings, spending
 from src.backend.source_links import SourceLink, source_link, source_link_for
 from src.backend.usage import Usage, get_usage
-from dataclasses import dataclass, field
-from sqlalchemy import func, text
-from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
 
 # ---------------------------------------------------------------------------
 # Server-side logging
@@ -437,7 +443,7 @@ def collection_groups() -> tuple[tuple[str, ...], tuple[str, ...]]:
 
     try:
         collections = load_config().collections
-    except Exception:  # noqa: BLE001 - search ungrouped rather than not at all
+    except Exception:
         logger.warning("Couldn't read data/collections.yaml; searching all collections together.", exc_info=True)
         return (), ()
     return (tuple(c.name for c in collections if c.group == "core"),
@@ -481,7 +487,7 @@ def keyword_drop_phrases() -> tuple[str, ...]:
 
     try:
         collections = load_config().collections
-    except Exception:  # noqa: BLE001 - the built-in names still apply
+    except Exception:
         logger.warning("Couldn't read data/collections.yaml; using the built-in collection names.", exc_info=True)
         collections = []
     return collection_phrases([value for c in collections for value in (c.name, c.label)])
@@ -585,7 +591,7 @@ def log_index_counts(retriever: Retriever) -> None:
     a warning and startup carries on, since the indexes themselves loaded."""
     try:
         counts = index_chunk_counts(retriever)
-    except Exception:  # noqa: BLE001 - never fail startup over a log line
+    except Exception:
         logger.warning("Could not count the loaded index chunks.", exc_info=True)
         return
     if counts:
@@ -1021,7 +1027,7 @@ async def route_question(question: str, history: list[Message], chat_model: Chat
             decision = RouteDecision(intent, output.standalone_question.strip() or as_asked)
         else:
             decision = RouteDecision("RAG_NEW_TOPIC", as_asked)
-    except Exception:  # noqa: BLE001 - never block the pipeline
+    except Exception:
         logger.warning("route_question failed; defaulting to RAG_NEW_TOPIC.", exc_info=True)
         decision = RouteDecision("RAG_NEW_TOPIC", as_asked)
 
@@ -1577,7 +1583,7 @@ async def search_passages(question: str, retriever: Retriever, caller: Caller) -
     try:
         with spending("search", caller.identifier, caller.is_admin):
             documents = await retriever.ainvoke(strip_leading_small_talk(question))
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         if unavailable := openai_unavailable(exc):
             log_openai_unavailable("passage search", unavailable)
             raise HTTPException(status_code=503, detail=ASSISTANT_UNAVAILABLE_DETAIL) from exc
@@ -1718,7 +1724,7 @@ async def prepare_answer(
             if speculative:
                 speculative.cancel()
             documents = await retriever.ainvoke(route.query)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         if unavailable := openai_unavailable(exc):  # the question's embedding
             log_openai_unavailable("retrieval", unavailable)
             raise HTTPException(status_code=503, detail=ASSISTANT_UNAVAILABLE_DETAIL) from exc
@@ -1773,7 +1779,7 @@ def log_query(db, caller: Caller) -> None:
             is_admin=caller.is_admin,
         ))
         db.commit()
-    except Exception as log_exc:  # noqa: BLE001
+    except Exception as log_exc:
         rollback_quietly(db)
         logger.error("Failed to insert UserQueryLog", exc_info=log_exc)
 
@@ -1853,7 +1859,7 @@ async def query(
 
         try:
             response = await chat_model.ainvoke(prepared.llm_messages)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             if unavailable := openai_unavailable(exc):
                 log_openai_unavailable("chat completion", unavailable)
                 raise HTTPException(status_code=503, detail=ASSISTANT_UNAVAILABLE_DETAIL) from exc
@@ -1887,7 +1893,7 @@ class AdminUsage(BaseModel):
 
 def admin_usage_report(db, now: datetime | None = None) -> AdminUsage:
     """Raises SQLAlchemyError if the database fails."""
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     budget = budget_status(db, now)
     today, month = day_start(now), month_start(now)
 
@@ -1911,7 +1917,7 @@ def admin_usage_report(db, now: datetime | None = None) -> AdminUsage:
         avg_usd_per_search=round(by_purpose.get("search", 0.0) / searches_month, 8) if searches_month else None,
         month_usd_by_purpose=by_purpose,
         day_resets_at=budget.day_resets_at, month_resets_at=budget.month_resets_at,
-        days_until_month_reset=(budget.month_resets_at.date() - now.astimezone(timezone.utc).date()).days,
+        days_until_month_reset=(budget.month_resets_at.date() - now.astimezone(UTC).date()).days,
     )
 
 
@@ -2049,7 +2055,7 @@ async def query_stream(
         except HTTPException as exc:
             yield sse_event("error", {"detail": exc.detail})
             return
-        except Exception:  # noqa: BLE001 - headers are sent; report it in the stream
+        except Exception:
             logger.exception("Preparing the answer failed for question=%r", question)
             yield sse_event("error", {"detail": ANSWER_FAILED_DETAIL})
             return
@@ -2085,7 +2091,7 @@ async def query_stream(
             if rest:
                 yield sse_event("token", {"text": rest})
             finished = True
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             failed = True
             if unavailable := openai_unavailable(exc):
                 log_openai_unavailable("streaming chat completion", unavailable)
