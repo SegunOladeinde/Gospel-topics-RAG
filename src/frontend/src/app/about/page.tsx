@@ -40,7 +40,6 @@ export default function AboutPage() {
             <h2>About the content</h2>
             <p>
                 The passages belong to The Church of Jesus Christ of Latter-day Saints and come from churchofjesuschrist.org.
-                Content is used with written permission from the Church.
                 This app shows short excerpts for personal study and always links to the original page. {NOT_OFFICIAL} It
                 isn&apos;t endorsed or reviewed by the Church, and it doesn&apos;t speak for it.
             </p>
