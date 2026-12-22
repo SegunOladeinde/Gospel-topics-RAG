@@ -1,13 +1,25 @@
 "use client";
 import { ArrowUp, Square } from "lucide-react";
-import { useLayoutEffect, useRef, type FormEvent, type KeyboardEvent } from "react";
-import { MAX_QUESTION_CHARS, counterText, isSendKey } from "@/lib/chatInput";
+import { useLayoutEffect, useRef, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
+import { MAX_QUESTION_CHARS, TOUCH_QUERY, counterText, enterKeyHintFor, isSendKey } from "@/lib/chatInput";
 import { SiteFooter } from "./SiteFooter";
 
 // The box grows with the text up to this many lines, then scrolls.
 const MAX_LINES = 6;
 const LINE_HEIGHT_PX = 26;
 const VERTICAL_PADDING_PX = 16; // py-2 on the textarea; scrollHeight includes it
+
+// Whether this is a touch device, kept current if that changes (a tablet's
+// keyboard attached). The server renders the computer version.
+function subscribeToTouch(onChange: () => void) {
+    const query = window.matchMedia(TOUCH_QUERY);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+}
+
+function useIsTouch(): boolean {
+    return useSyncExternalStore(subscribeToTouch, () => window.matchMedia(TOUCH_QUERY).matches, () => false);
+}
 
 interface Props {
     value: string;
@@ -25,6 +37,7 @@ interface Props {
 // scroll above it), with the usage line and the footer under it.
 export function ChatInput({ value, onChange, onSubmit, isLoading, usageText, onStop, canStop = false }: Props) {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const touch = useIsTouch();
     const counter = counterText(value.length);
 
     // Auto-grow: measure the content, then cap at MAX_LINES (scroll beyond).
@@ -48,7 +61,7 @@ export function ChatInput({ value, onChange, onSubmit, isLoading, usageText, onS
     };
 
     const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-        if (isSendKey({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing, keyCode: e.keyCode })) {
+        if (isSendKey({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing, keyCode: e.keyCode, touch })) {
             e.preventDefault();
             submit();
         }
@@ -73,7 +86,7 @@ export function ChatInput({ value, onChange, onSubmit, isLoading, usageText, onS
                         disabled={isLoading}
                         maxLength={MAX_QUESTION_CHARS}
                         aria-label="Your question"
-                        enterKeyHint="send"
+                        enterKeyHint={enterKeyHintFor(touch)}
                         style={{ lineHeight: `${LINE_HEIGHT_PX}px` }}
                         className="min-w-0 flex-1 resize-none bg-transparent py-2 font-serif text-[17px] text-ink outline-none
                           placeholder:italic placeholder:text-ink-soft disabled:opacity-60"
