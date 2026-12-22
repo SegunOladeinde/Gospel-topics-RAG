@@ -61,7 +61,7 @@ class KeywordIndexRefresher:
     async def _rebuild_logged(self) -> None:
         try:
             await self.rebuild()
-        except Exception:  # noqa: BLE001 - the old index keeps serving
+        except Exception:
             logger.exception("Keyword index rebuild failed; still using the previous index.")
 
     async def check_once(self) -> bool:
@@ -76,7 +76,7 @@ class KeywordIndexRefresher:
             await asyncio.sleep(self.interval_seconds)
             try:
                 await self.check_once()
-            except Exception:  # noqa: BLE001 - try again next interval
+            except Exception:
                 logger.warning("Keyword index check failed; will retry.", exc_info=True)
 
     def start(self) -> None:

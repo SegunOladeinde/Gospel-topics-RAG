@@ -72,7 +72,7 @@ def test_message_at_new_limit_accepted(client):
     ]}
 
     with patch.object(app.state, "retriever") as mock_retriever, \
-         patch.object(app.state, "chat_model"):   # noqa: F841
+         patch.object(app.state, "chat_model"):
         mock_retriever.ainvoke = AsyncMock(return_value=[])
         response = client.post("/api/v1/query", json=payload, headers=_auth())
 
@@ -140,6 +140,7 @@ def test_empty_messages_list_rejected(client):
 def test_chitchat_branch_skips_retrieval(client, monkeypatch):
     """CHITCHAT intent must bypass the retriever entirely."""
     from unittest.mock import patch as mock_patch
+
     import src.backend.main as backend
 
     with mock_patch.object(backend, "route_question", new=AsyncMock(return_value=backend.RouteDecision("CHITCHAT", "Hello!"))), \
@@ -160,8 +161,10 @@ def test_chitchat_branch_skips_retrieval(client, monkeypatch):
 def test_rag_followup_branch_searches_the_standalone_question(client, monkeypatch):
     """RAG_FOLLOWUP must search the router's standalone question, not the raw follow-up."""
     from unittest.mock import patch as mock_patch
-    import src.backend.main as backend
+
     from langchain_core.documents import Document
+
+    import src.backend.main as backend
 
     fake_doc = Document(page_content="Chastity text.", metadata={"source": "s", "topic": "t"})
     decision = backend.RouteDecision("RAG_FOLLOWUP", "rewritten query")
@@ -190,8 +193,10 @@ def test_rag_followup_branch_searches_the_standalone_question(client, monkeypatc
 def test_rag_new_topic_branch_searches_the_raw_question(client, monkeypatch):
     """RAG_NEW_TOPIC must search the question as asked, without a rewrite."""
     from unittest.mock import patch as mock_patch
-    import src.backend.main as backend
+
     from langchain_core.documents import Document
+
+    import src.backend.main as backend
 
     fake_doc = Document(page_content="Tithing text.", metadata={"source": "s", "topic": "tithing"})
     decision = backend.RouteDecision("RAG_NEW_TOPIC", "Tell me about tithing.")

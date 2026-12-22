@@ -172,7 +172,7 @@ async def check_claims(answer: str, passages: list[str], model, suggestion: str 
             if verdicts is None:
                 raise ValueError(f"unparseable claim check: {response.get('parsing_error')}")
             break
-        except Exception:  # noqa: BLE001 - never block the answer on the check
+        except Exception:
             if attempt < CHECK_ATTEMPTS:
                 logger.info("Claim check attempt %d failed; trying again.", attempt, exc_info=True)
                 continue

@@ -8,7 +8,7 @@ All tests use an in-memory SQLite database injected via FastAPI dependency
 override, so no Supabase credentials are needed in CI.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -257,7 +257,7 @@ class TestUserRateLimit:
         then send a fresh request which should succeed because those old
         records fall outside the 24-hour window.
         """
-        old_time = datetime.now(timezone.utc) - timedelta(hours=25)
+        old_time = datetime.now(UTC) - timedelta(hours=25)
         for _ in range(7):
             entry = UserQueryLog(
                 user_identifier="user_stale",

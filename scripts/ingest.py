@@ -38,13 +38,13 @@ from urllib.parse import urlsplit
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-import httpx  # noqa: E402
-from dotenv import load_dotenv  # noqa: E402
+import httpx
+from dotenv import load_dotenv
 
-from src.backend.ingestion.config import load_config  # noqa: E402
-from src.backend.ingestion.documents import SourceDocument, scan_documents  # noqa: E402
-from src.backend.ingestion.pipeline import run_ingestion  # noqa: E402
-from src.backend.ingestion.stores import RestRagStore, SqlRagStore  # noqa: E402
+from src.backend.ingestion.config import load_config
+from src.backend.ingestion.documents import SourceDocument, scan_documents
+from src.backend.ingestion.pipeline import run_ingestion
+from src.backend.ingestion.stores import RestRagStore, SqlRagStore
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)

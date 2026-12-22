@@ -23,7 +23,12 @@ from sqlalchemy.pool import StaticPool
 
 import src.backend.main as backend
 from src.backend.database import Base, UserQueryLog
-from src.backend.main import ASSISTANT_UNAVAILABLE_DETAIL, app, get_db, openai_unavailable
+from src.backend.main import (
+    ASSISTANT_UNAVAILABLE_DETAIL,
+    app,
+    get_db,
+    openai_unavailable,
+)
 
 ENGINE = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
 Session = sessionmaker(autocommit=False, autoflush=False, bind=ENGINE)

@@ -50,28 +50,28 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from dotenv import load_dotenv  # noqa: E402
+from dotenv import load_dotenv
 
 load_dotenv(PROJECT_ROOT / ".env")
 
-from langchain_openai import ChatOpenAI  # noqa: E402
+from langchain_openai import ChatOpenAI
 
-import src.backend.main as backend  # noqa: E402
-from src.backend import costs  # noqa: E402
-from src.backend.database import get_session_factory  # noqa: E402
-from src.backend.main import (  # noqa: E402
+import src.backend.main as backend
+from src.backend import costs
+from src.backend.citations import check_references, split_used
+from src.backend.database import get_session_factory
+from src.backend.main import (
     CHAT_MODEL,
     Message,
     build_pgvector_bm25,
     describe_source,
     format_context,
 )
-from src.backend.citations import check_references, split_used  # noqa: E402
-from src.backend.retrieval.pgvector import GroupedRetriever, SqlTransport  # noqa: E402
-from src.backend.source_links import source_link, source_link_for  # noqa: E402
+from src.backend.retrieval.pgvector import GroupedRetriever, SqlTransport
+from src.backend.source_links import source_link, source_link_for
 
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
-from eval_retrieval import CachedEmbeddings, prepare_inputs  # noqa: E402
+from eval_retrieval import CachedEmbeddings, prepare_inputs
 
 QUESTIONS = PROJECT_ROOT / "tests" / "eval" / "questions.json"
 # A scripture reference in an answer: "Alma 32:21", "D&C 121", "1 Nephi 4:10-18".
@@ -219,8 +219,9 @@ def accuracy_report(before: dict, after: dict, items: list[dict]) -> dict:
             precision_a = ra["relevant"] / ra["shown"] if ra["shown"] else 0
             if precision_a < precision_b or (rb["relevant"] and not ra["relevant"]):
                 worse.append(qid)
-        print(f"{qid:<36}{'%s/%d → %s/%d' % (rb['relevant'], rb['shown'], ra['relevant'], ra['shown']):>20}"
-              f"{'%d/%d → %d/%d' % (rb['verified'], rb['references'], ra['verified'], ra['references']):>20}  "
+        chips = f"{rb['relevant']}/{rb['shown']} → {ra['relevant']}/{ra['shown']}"
+        refs = f"{rb['verified']}/{rb['references']} → {ra['verified']}/{ra['references']}"
+        print(f"{qid:<36}{chips:>20}{refs:>20}  "
               + "; ".join(f"{c['original']} → {c['replacement'] or '(removed)'}" for c in ra["corrections"]))
 
     def total(rows, key, of):
@@ -360,7 +361,7 @@ async def grounding_report(before: dict, after: dict, items: list[dict], judge_m
     for item in items:
         qid = item["id"]
         b, a = fb.get(qid), fa.get(qid)
-        cell = lambda r: f"{r['supported']}/{r['supported'] + r['unsupported']}" if r else "-"  # noqa: E731
+        cell = lambda r: f"{r['supported']}/{r['supported'] + r['unsupported']}" if r else "-"
         print(f"{qid:<36}{cell(b):>16}{cell(a):>16}  {after[qid].get('verified', False)}")
 
     from src.backend.claims import declined as is_decline
@@ -601,7 +602,8 @@ async def main() -> None:
         result["summary"] = summarise(rows)
         print(f"\n{'question':<36}{'before':>9}{'after':>9}  verdict  older sources kept")
         for qid, r in rows.items():
-            print(f"{qid:<36}{'%d/%d' % tuple(r['before']):>9}{'%d/%d' % tuple(r['after']):>9}  "
+            before, after = "{}/{}".format(*r["before"]), "{}/{}".format(*r["after"])
+            print(f"{qid:<36}{before:>9}{after:>9}  "
                   f"{r['verdict']:<7}  {r['older_sources_kept']}")
         print(json.dumps(result["summary"], indent=1))
 

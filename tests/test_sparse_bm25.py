@@ -8,7 +8,12 @@ import pytest
 from langchain_core.documents import Document
 from rank_bm25 import BM25Okapi
 
-from src.backend.retrieval.keyword import GENERIC_VERBS, KeywordSearch, collection_phrases, query_tokens
+from src.backend.retrieval.keyword import (
+    GENERIC_VERBS,
+    KeywordSearch,
+    collection_phrases,
+    query_tokens,
+)
 from src.backend.retrieval.sparse_bm25 import SparseBm25
 
 CORPUS = [
