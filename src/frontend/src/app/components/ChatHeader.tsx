@@ -1,53 +1,38 @@
 "use client";
-import { PanelLeft, BookOpen, Menu } from "lucide-react";
+import type { Ref } from "react";
+import { Menu } from "lucide-react";
+import { AuthControls } from "./AuthControls";
+import { DRAWER_ID } from "./Sidebar";
+import { APP_NAME } from "@/lib/brand";
 
 interface Props {
-    onToggleSidebar: () => void;
-    collapsedView?: boolean;
+    onOpenChats: () => void;
+    drawerOpen: boolean;
+    // From 1024px the menu button and name only show while the sidebar is hidden.
+    sidebarCollapsed: boolean;
+    menuButtonRef?: Ref<HTMLButtonElement>;
 }
 
-export function ChatHeader({ onToggleSidebar, collapsedView }: Props) {
+export function ChatHeader({ onOpenChats, drawerOpen, sidebarCollapsed, menuButtonRef }: Props) {
     return (
-        <header className="sticky top-0 z-10 flex min-h-[56px] items-center gap-2 py-3 pl-3 pr-[150px] sm:gap-3 sm:pl-4 sm:pr-[200px] md:pr-[220px]
-      border-b border-white/60 bg-white/30 backdrop-blur-xl shadow-[0_4px_24px_rgb(0,0,0,0.02)]
-      dark:bg-white/[0.02] dark:backdrop-blur-2xl dark:border-white/[0.05]">
-
-            {/* ── Mobile-only hamburger ── visible only below md breakpoint */}
+        <header className="flex min-h-[60px] shrink-0 items-center gap-2 border-b border-rule px-3 sm:px-5 lg:border-b-0 lg:px-8 lg:pt-3">
             <button
+                ref={menuButtonRef}
                 type="button"
-                onClick={onToggleSidebar}
-                className="md:hidden rounded-lg p-1.5 transition-colors text-slate-500
-                  hover:bg-black/5 hover:text-slate-800
-                  dark:text-neutral-400 dark:hover:bg-white/[0.05] dark:hover:text-neutral-200"
-                aria-label="Open navigation menu"
+                onClick={onOpenChats}
+                data-collapsed={sidebarCollapsed}
+                aria-label="Open chats"
+                aria-controls={DRAWER_ID}
+                aria-expanded={drawerOpen}
+                className="app-menu-button h-11 w-11 shrink-0 items-center justify-center rounded-md border border-rule text-ink hover:bg-paper-deep"
             >
-                <Menu size={20} />
+                <Menu size={20} aria-hidden="true" />
             </button>
-
-            {/* ── Desktop collapsed-sidebar re-open button ── hidden on mobile */}
-            {collapsedView && (
-                <button
-                    type="button"
-                    onClick={onToggleSidebar}
-                    className="hidden md:flex rounded-lg p-1.5 transition-colors text-slate-500
-                      hover:bg-black/5 hover:text-slate-800
-                      dark:text-neutral-400 dark:hover:bg-white/[0.05] dark:hover:text-neutral-200"
-                    aria-label="Expand sidebar"
-                >
-                    <PanelLeft size={18} />
-                </button>
-            )}
-
-            {/* ── Logo / title ── always visible so mobile header isn't bare */}
-            <div className={`flex min-w-0 items-center gap-2 sm:gap-2.5 transition-opacity duration-300 ${collapsedView || collapsedView === undefined ? "opacity-100" : "opacity-0 hidden"}`}>
-                <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#7c6cfc]/15">
-                    <BookOpen size={13} className="text-[#7c6cfc]" />
-                </div>
-                <div className="flex min-w-0 flex-col leading-tight">
-                    <span className="truncate text-sm font-semibold text-slate-800 dark:text-neutral-100">
-                        Gospel RAG
-                    </span>
-                </div>
+            <p data-collapsed={sidebarCollapsed} className="app-topbar-brand min-w-0 truncate font-serif text-[17px] font-[650] text-ink">
+                {APP_NAME}
+            </p>
+            <div className="ml-auto">
+                <AuthControls />
             </div>
         </header>
     );

@@ -85,7 +85,7 @@ describe("usageLabel", () => {
 
   it("shows the reset time when out of questions", () => {
     const label = usageLabel(user({ used: 7, remaining: 0, reset_at: "2026-10-21T15:42:00Z" }), NOW, "en-US", "UTC");
-    assert.equal(label, "No questions left · more at 3:42 PM");
+    assert.equal(label, "No questions left. More at 3:42 PM.");
   });
 
   it("nudges guests to sign in", () => {
