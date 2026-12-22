@@ -66,9 +66,13 @@ html {
   color: var(--ink);
 }
 
-:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
+/* In the base layer, so a utility can replace it: the question box has
+   outline-none because its form draws the focus ring around box and button. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
 }
 
 /* ── Sidebar ───────────────────────────────────────────────────────────────
