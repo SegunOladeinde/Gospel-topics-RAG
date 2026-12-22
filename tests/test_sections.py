@@ -7,11 +7,17 @@ scripture references (documents.section_documents).
 
 from langchain_core.documents import Document
 
-import src.backend.ingestion.pipeline as pipeline
+from src.backend.ingestion import pipeline
 from src.backend.ingestion.config import CollectionConfig, IngestConfig
 from src.backend.ingestion.documents import load_documents, section_title
 from src.backend.ingestion.pipeline import chunk_documents, run_ingestion
-from src.backend.ingestion.sections import extract_sections, parse_raw, render_raw, scripture_ref, section_url
+from src.backend.ingestion.sections import (
+    extract_sections,
+    parse_raw,
+    render_raw,
+    scripture_ref,
+    section_url,
+)
 from src.backend.main import format_context
 from src.backend.source_links import source_link, source_link_for
 

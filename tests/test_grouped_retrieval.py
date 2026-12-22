@@ -80,7 +80,7 @@ class Transport:
 
 def grouped(similarity, max_added=2, min_similarity=0.60, relative=False, k=2, **weak_core):
     transport, embeddings = Transport(similarity), CountingEmbeddings()
-    make = lambda cols: PgvectorBm25Retriever(transport, embeddings, k=k, min_similarity=0.30, collections=cols)  # noqa: E731
+    make = lambda cols: PgvectorBm25Retriever(transport, embeddings, k=k, min_similarity=0.30, collections=cols)
     return (GroupedRetriever(make(CORE), make(STUDY), max_added, min_similarity, relative, **weak_core),
             transport, embeddings)
 
@@ -152,7 +152,7 @@ async def test_weak_core_adds_the_best_study_keyword_hit():
     # Liberty Jail is only a keyword match in the study group and too far from
     # the question for the floor, but the core has nothing close either.
     similarity = {1: 0.55, 2: 0.50, 3: 0.70, 4: 0.30, 5: 0.51}
-    kwargs = dict(max_added=1, relative=True, k=1, weak_core_floor=0.53)
+    kwargs = {"max_added": 1, "relative": True, "k": 1, "weak_core_floor": 0.53}
     without, _, _ = grouped(similarity, **kwargs)
     assert ids(await without.ainvoke("Liberty Jail"))[1:] == [3]
     with_keyword, _, _ = grouped(similarity, **kwargs, weak_core_keyword_min_similarity=0.50)
@@ -181,7 +181,7 @@ def test_build_groups_collections_from_the_config(monkeypatch):
 
 
 def test_collection_groups_fall_back_to_one_group_when_the_config_is_unreadable(monkeypatch):
-    import src.backend.ingestion.config as config
+    from src.backend.ingestion import config
 
     monkeypatch.setattr(config, "load_config", MagicMock(side_effect=OSError("missing")))
     assert backend.collection_groups() == ((), ())

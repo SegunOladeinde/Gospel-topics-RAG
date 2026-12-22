@@ -135,12 +135,7 @@ _REFERENCE = re.compile(
 _DC_SECTIONS = re.compile(r"\bsections?\s+(\d+(?:\s*(?:,\s*and|,|and|&|–|-)\s*\d+)*)(?!\s*:)")
 _QUOTE = re.compile(r"[“\"]([^”\"]{8,}?)[”\"]")
 _WORD = re.compile(r"[a-z]+")
-_STOPWORDS = set("""
-    about above after again against also among because been before being below between both
-    could does doing down during each from further have having here into itself just more most
-    other ought ours over same should some such than that their theirs them then there these
-    they this those through under until very were what when where which while whom will with
-    would your yours lord jesus christ shall unto thee thou""".split())
+_STOPWORDS = {"about", "above", "after", "again", "against", "also", "among", "because", "been", "before", "being", "below", "between", "both", "could", "does", "doing", "down", "during", "each", "from", "further", "have", "having", "here", "into", "itself", "just", "more", "most", "other", "ought", "ours", "over", "same", "should", "some", "such", "than", "that", "their", "theirs", "them", "then", "there", "these", "they", "this", "those", "through", "under", "until", "very", "were", "what", "when", "where", "which", "while", "whom", "will", "with", "would", "your", "yours", "lord", "jesus", "christ", "shall", "unto", "thee", "thou"}
 _NEARBY = 400  # characters around a quotation or reference in which the other is looked for
 # A verse's surroundings in a passage must share a content word (by its stem,
 # so "promise" matches "promises") with the statement it's attached to.

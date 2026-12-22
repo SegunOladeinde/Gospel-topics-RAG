@@ -126,8 +126,8 @@ class SqlTransport:
                 result = db.execute(query, {"c": list(collections)})
             else:
                 result = db.execute(self._PASSAGE_TEXT.execution_options(yield_per=batch))
-            for chunk_id, content in result:
-                yield chunk_id, content
+            # Plain tuples, as before, not SQLAlchemy Row objects.
+            yield from ((chunk_id, content) for chunk_id, content in result)
 
     _SIGNATURE = text(
         "SELECT count(*), coalesce(max(id), 0), (SELECT max(updated_at) FROM rag_documents) FROM rag_chunks"

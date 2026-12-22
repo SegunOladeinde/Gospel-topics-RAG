@@ -5,7 +5,7 @@ Uses an in-memory SQLite database injected via a get_db override, like
 tests/test_rate_limiting.py, so no Supabase credentials are needed.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -25,7 +25,7 @@ from src.backend.usage import USER_LIMIT, USER_WINDOW, get_usage
 ENGINE = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
 Session = sessionmaker(autocommit=False, autoflush=False, bind=ENGINE)
 VALID_KEY = "test-key"
-NOW = datetime(2026, 10, 21, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 10, 21, 12, 0, tzinfo=UTC)
 
 
 @pytest.fixture(autouse=True)
@@ -184,7 +184,7 @@ class TestLimitResponse:
         assert body["mode"] == "search" and body["answer"] == ""
         assert body["notice"]["reason"] == "user_limit"
         reset_at = datetime.fromisoformat(body["notice"]["resets_at"])
-        expected = oldest.created_at.replace(tzinfo=oldest.created_at.tzinfo or timezone.utc) + USER_WINDOW
+        expected = oldest.created_at.replace(tzinfo=oldest.created_at.tzinfo or UTC) + USER_WINDOW
         assert reset_at == expected
         assert body["usage"]["remaining"] == 0
         assert body["passages"][0]["label"] == "Topical Guide"

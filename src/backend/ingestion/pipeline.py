@@ -130,7 +130,7 @@ def embed_with_retries(
             try:
                 vectors.extend(embed(batch))
                 break
-            except Exception as exc:  # noqa: BLE001 - rate limits, timeouts, 5xx
+            except Exception as exc:
                 if attempt == max_attempts:
                     raise
                 delay = min(2 ** attempt, 60)
@@ -244,7 +244,8 @@ def run_ingestion(
         for chunk in batch_chunks:
             counts[chunk.document.key] += 1
 
-        def rows_for(ids: dict[DocKey, int]) -> list[dict]:
+        # The batch's chunks and vectors are bound now, not looked up when rows_for runs.
+        def rows_for(ids: dict[DocKey, int], batch_chunks=batch_chunks, vectors=vectors) -> list[dict]:
             return [
                 {
                     "document_id": ids[chunk.document.key],

@@ -48,6 +48,10 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
+      # Ruff is pinned in the dev group (uv.lock), so CI and local runs agree.
+      - name: Lint
+        run: uv run ruff check .
+
       - name: Run tests
         env:
           OPENAI_API_KEY: "dummy-key-for-ci"

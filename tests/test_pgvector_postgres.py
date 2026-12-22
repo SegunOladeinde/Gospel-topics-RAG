@@ -14,12 +14,12 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import inspect, text
 
+import src.backend.main as backend
 from src.backend.database import get_session_factory, init_db
 from src.backend.ingestion.config import CollectionConfig, IngestConfig
 from src.backend.ingestion.documents import load_documents
 from src.backend.ingestion.pipeline import run_ingestion
 from src.backend.ingestion.stores import SqlRagStore
-import src.backend.main as backend
 from src.backend.main import app
 from src.backend.retrieval import PgvectorRetriever, SqlTransport
 from src.backend.retrieval.keyword import full_text_query
@@ -89,7 +89,7 @@ def ingest(cfg, store):
 
 @pytest.fixture(autouse=True)
 def offline_tokens(monkeypatch):
-    import src.backend.ingestion.pipeline as pipeline
+    from src.backend.ingestion import pipeline
 
     monkeypatch.setattr(pipeline, "count_tokens", lambda texts, tokenizer: sum(len(t.split()) for t in texts))
 
@@ -203,7 +203,7 @@ async def test_match_chunks_filtered_to_collections_with_an_exact_scan(database,
     transport = SqlTransport(database)
     rows = await transport.match(fake_vector("tithing"), 4, [], collections=[collection.name])
     assert rows and {r["collection"] for r in rows} == {collection.name}
-    assert sorted((r for r in rows if r["semantic_rank"]), key=lambda r: r["semantic_rank"])[0]["slug"] == "tithing"
+    assert min((r for r in rows if r["semantic_rank"]), key=lambda r: r["semantic_rank"])["slug"] == "tithing"
     assert await transport.match(fake_vector("tithing"), 4, [], collections=["no_such_collection"]) == []
     passages = list(transport.iter_passages(collections=[collection.name]))
     assert passages and len(passages) == sum(1 for p in transport.load_passages() if p["collection"] == collection.name)

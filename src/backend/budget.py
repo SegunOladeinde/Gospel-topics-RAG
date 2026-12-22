@@ -13,7 +13,7 @@ search instead of an AI answer until it resets.
 import logging
 import os
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -46,7 +46,7 @@ def daily_budget() -> float:
 
 
 def day_start(now: datetime) -> datetime:
-    return now.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    return now.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
 
 
 def month_start(now: datetime) -> datetime:
@@ -83,7 +83,7 @@ class BudgetStatus:
 
 def budget_status(db: Session, now: datetime | None = None) -> BudgetStatus:
     """Today's and this month's spend. Raises SQLAlchemyError if the DB fails."""
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     today, month = day_start(now), month_start(now)
     spent_month, spent_today = db.query(
         func.coalesce(func.sum(AiCostLog.usd), 0.0),
