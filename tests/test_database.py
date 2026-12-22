@@ -243,16 +243,20 @@ def test_postgres_init_db_and_guest_rate_limit(monkeypatch):
     session_factory = init_db()
     assert session_factory is not None
     engine = session_factory.kw["bind"]
-    assert "user_query_logs" in inspect(engine).get_table_names()
+    tables = set(inspect(engine).get_table_names())
+    assert {"user_query_logs", "ai_cost_logs", "answer_cache"} <= tables
 
     guest_ip = f"pytest-{uuid.uuid4().hex}"  # unique, so reruns don't collide
     try:
         # The lifespan calls init_db() again and gets the same cached factory.
         with TestClient(app) as client:
             assert _ask(client, forwarded_for=guest_ip).status_code == 200
+            # Out of answers, a guest gets a passage search, not an error.
             second = _ask(client, forwarded_for=guest_ip)
-            assert second.status_code == 429
-            assert second.json()["detail"] == "GUEST_LIMIT_REACHED"
+            assert second.status_code == 200
+            body = second.json()
+            assert body["mode"] == "search"
+            assert body["notice"]["reason"] == "guest_limit"
     finally:
         with session_factory() as db:
             db.query(UserQueryLog).filter(UserQueryLog.user_identifier == guest_ip).delete()
