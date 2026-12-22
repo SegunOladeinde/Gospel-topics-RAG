@@ -32,9 +32,9 @@ import httpx
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.backend.main import BM25_INDEX_PATH, describe_source  # noqa: E402
-from src.backend.retrieval.index_files import load_keyword_index  # noqa: E402
-from src.backend.source_links import COLLECTIONS, source_link  # noqa: E402
+from src.backend.main import BM25_INDEX_PATH, describe_source
+from src.backend.retrieval.index_files import load_keyword_index
+from src.backend.source_links import COLLECTIONS, source_link
 
 RAW_DIR = PROJECT_ROOT / "data" / "raw"
 USER_AGENT = "gospel-topics-rag source link validator"

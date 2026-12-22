@@ -15,7 +15,12 @@ from langchain_core.embeddings import Embeddings
 import src.backend.main as backend
 from src.backend.history import _link, _source_id, _stored_source
 from src.backend.main import QueryResponse, collect_unique_links, load_retriever
-from src.backend.retrieval import PgvectorRetriever, RestTransport, Retriever, SqlTransport
+from src.backend.retrieval import (
+    PgvectorRetriever,
+    RestTransport,
+    Retriever,
+    SqlTransport,
+)
 from src.backend.retrieval.keyword import full_text_query
 from src.backend.source_links import SourceLink
 
@@ -214,8 +219,8 @@ def test_rest_transport_counts_chunks_from_content_range(monkeypatch):
 # pgvector_bm25: semantic search in Postgres + BM25 in memory
 # ---------------------------------------------------------------------------
 
-from src.backend.retrieval import PgvectorBm25Retriever  # noqa: E402
-from src.backend.retrieval.pgvector import fuse_with_cutoff  # noqa: E402
+from src.backend.retrieval import PgvectorBm25Retriever
+from src.backend.retrieval.pgvector import fuse_with_cutoff
 
 PASSAGES = [
     {"chunk_id": 1, "content": "Tithing is one tenth of our increase.", "collection": "topical_guide",

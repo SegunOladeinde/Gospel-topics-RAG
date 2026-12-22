@@ -89,7 +89,7 @@ def _phrase(text: str) -> re.Pattern:
 def confusable_pairs(path: Path = PAIRS_FILE) -> tuple[ConfusablePair, ...]:
     try:
         entries = yaml.safe_load(path.read_text(encoding="utf-8"))["pairs"]
-    except Exception:  # noqa: BLE001 - without the list, nothing is escalated
+    except Exception:
         logger.warning("Couldn't read %s; no answers get the larger claim check.", path, exc_info=True)
         return ()
     return tuple(ConfusablePair(e["name"], tuple(map(_phrase, e["a"])), tuple(map(_phrase, e["b"])))

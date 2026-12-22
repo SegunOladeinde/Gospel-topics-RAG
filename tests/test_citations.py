@@ -2,7 +2,12 @@
 
 import logging
 
-from src.backend.citations import UsedMarkerFilter, check_references, find_references, split_used
+from src.backend.citations import (
+    UsedMarkerFilter,
+    check_references,
+    find_references,
+    split_used,
+)
 
 # The Alma 32 test case: the answer cited 32:21 for "desire to believe" (Alma 32:27).
 ANSWER = ('Alma compares faith to a seed. He emphasizes that the "desire to believe" is the first step '

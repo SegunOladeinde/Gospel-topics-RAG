@@ -28,12 +28,12 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from dotenv import load_dotenv  # noqa: E402
+from dotenv import load_dotenv
 
 load_dotenv(PROJECT_ROOT / ".env")
 
-import src.backend.main as backend  # noqa: E402
-from src.backend.main import Message  # noqa: E402
+import src.backend.main as backend
+from src.backend.main import Message
 
 QUESTIONS = PROJECT_ROOT / "tests" / "eval" / "questions.json"
 PACKAGES = ["langchain", "langchain-core", "langchain-openai", "langchain-community", "langchain-text-splitters", "openai"]
@@ -181,7 +181,7 @@ async def main() -> None:
                 runs.append({"error": f"{type(exc).__name__}: {exc}"})
         ok = [r for r in runs if "error" not in r]
         first = ok[0] if ok else runs[0]
-        median = lambda key: round(statistics.median(r[key] for r in ok if r.get(key) is not None)) if ok else None  # noqa: E731
+        median = lambda key, ok=ok: round(statistics.median(r[key] for r in ok if r.get(key) is not None)) if ok else None
         results.append({
             "id": item["id"],
             "kind": item["kind"],

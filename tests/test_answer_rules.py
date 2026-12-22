@@ -1,6 +1,10 @@
 """Tests for src/backend/answer_rules.py: interpretive wording and confusable pairs."""
 
-from src.backend.answer_rules import confusable_pairs, confusable_pairs_in, remove_interpretation
+from src.backend.answer_rules import (
+    confusable_pairs,
+    confusable_pairs_in,
+    remove_interpretation,
+)
 
 
 def test_summing_up_sentences_are_removed_and_interpretive_tails_cut():

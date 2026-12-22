@@ -37,7 +37,7 @@ import requests
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.backend.ingestion.sections import extract_sections, render_raw  # noqa: E402
+from src.backend.ingestion.sections import extract_sections, render_raw
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s: %(message)s")
 logger = logging.getLogger(__name__)

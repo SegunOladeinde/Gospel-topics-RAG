@@ -102,7 +102,7 @@ def parse_document(config: CollectionConfig, slug: str, raw: bytes) -> SourceDoc
 _NOT_SLUG = re.compile(r"[^a-z0-9]+")
 # A heading that is itself a scripture reference: "Alma 32:21. Faith and Hope", "1 Nephi 3–4. ..."
 _STARTS_WITH_REFERENCE = re.compile(
-    r"^(?:%s|D&C) \d" % "|".join(re.escape(book) for book in sorted(set(BOOKS.values()), key=len, reverse=True))
+    r"^(?:{}|D&C) \d".format("|".join(re.escape(book) for book in sorted(set(BOOKS.values()), key=len, reverse=True)))
 )
 
 

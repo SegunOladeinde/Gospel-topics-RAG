@@ -30,8 +30,8 @@ try:
     import httpx
     _BACKEND = "httpx"
 except ImportError:
-    import urllib.request
     import urllib.error
+    import urllib.request
     _BACKEND = "urllib"
 
 # ---------------------------------------------------------------------------
@@ -74,12 +74,12 @@ _ANSI = sys.stdout.isatty()
 def _c(code: str, text: str) -> str:
     return f"\033[{code}m{text}\033[0m" if _ANSI else text
 
-CYAN    = lambda t: _c("96", t)      # noqa: E731  — user label
-GREEN   = lambda t: _c("92", t)      # noqa: E731  — bot label
-YELLOW  = lambda t: _c("93", t)      # noqa: E731  — sources / notes
-DIM     = lambda t: _c("2",  t)      # noqa: E731  — dim metadata
-RED     = lambda t: _c("91", t)      # noqa: E731  — errors
-BOLD    = lambda t: _c("1",  t)      # noqa: E731  — headings
+CYAN    = lambda t: _c("96", t)
+GREEN   = lambda t: _c("92", t)
+YELLOW  = lambda t: _c("93", t)
+DIM     = lambda t: _c("2",  t)
+RED     = lambda t: _c("91", t)
+BOLD    = lambda t: _c("1",  t)
 
 # ---------------------------------------------------------------------------
 # HTTP helpers

@@ -5,7 +5,19 @@ from pathlib import Path
 
 import psycopg
 from sqlalchemy import (
-    JSON, Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, String, Text, create_engine, false, inspect,
+    JSON,
+    Boolean,
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    create_engine,
+    false,
+    inspect,
     text,
 )
 from sqlalchemy.engine import make_url
@@ -260,7 +272,7 @@ def init_db() -> sessionmaker | None:
     """
     try:
         session_factory = get_session_factory()
-    except Exception:  # noqa: BLE001 - e.g. unparseable URL or unknown driver
+    except Exception:
         logger.exception(
             "Could not create a database engine from DATABASE_URL -- "
             "database-backed rate limiting is DISABLED."

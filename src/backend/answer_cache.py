@@ -8,7 +8,7 @@ only answers whose claims were all verified are kept, for CACHE_DAYS.
 
 import hashlib
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
@@ -28,11 +28,11 @@ def cache_key(question: str) -> str:
 
 def find(db: Session, question: str, now: datetime | None = None) -> CachedAnswer | None:
     """The cached answer for this question, if one was saved in the last CACHE_DAYS."""
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     cached = db.get(CachedAnswer, cache_key(question))
     if cached is None:
         return None
-    saved = cached.created_at if cached.created_at.tzinfo else cached.created_at.replace(tzinfo=timezone.utc)
+    saved = cached.created_at if cached.created_at.tzinfo else cached.created_at.replace(tzinfo=UTC)
     return cached if now - saved <= timedelta(days=CACHE_DAYS) else None
 
 
@@ -44,5 +44,5 @@ def store(db: Session, question: str, answer: str, sources: list[str], source_li
         db.delete(existing)
         db.flush()
     db.add(CachedAnswer(key=key, question=normalise(question), answer=answer, sources=sources,
-                        source_links=source_links, created_at=datetime.now(timezone.utc)))
+                        source_links=source_links, created_at=datetime.now(UTC)))
     db.commit()

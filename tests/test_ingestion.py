@@ -10,10 +10,15 @@ from pathlib import Path
 
 import pytest
 
-import src.backend.ingestion.pipeline as pipeline
+from src.backend.ingestion import pipeline
 from src.backend.ingestion.config import CollectionConfig, IngestConfig, load_config
 from src.backend.ingestion.documents import load_documents, parse_document
-from src.backend.ingestion.pipeline import StoredDocument, embed_with_retries, plan_run, run_ingestion
+from src.backend.ingestion.pipeline import (
+    StoredDocument,
+    embed_with_retries,
+    plan_run,
+    run_ingestion,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 REAL_COUNT_TOKENS = pipeline.count_tokens
@@ -207,7 +212,7 @@ def test_first_run_then_incremental_runs(tmp_path):
     (cfg.raw_path / "charity.txt").unlink()
     third = run_ingestion(ingest_config(cfg), docs_for(cfg), store, embed, dry_run=False)
     assert (third.changed, third.removed, third.unchanged) == (1, 1, 1)
-    assert set(k[1] for k in store.documents) == {"faith", "hope"}
+    assert {k[1] for k in store.documents} == {"faith", "hope"}
     assert all("hope" in text.lower() for text in embed.embedded[first_embedded:])
 
 

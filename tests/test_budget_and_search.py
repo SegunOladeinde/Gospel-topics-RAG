@@ -7,7 +7,7 @@ is faked, nothing calls OpenAI.
 
 import asyncio
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -30,7 +30,7 @@ from src.backend.main import app, get_db
 ENGINE = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
 Session = sessionmaker(autocommit=False, autoflush=False, bind=ENGINE)
 VALID_KEY = "test-key"
-NOW = datetime(2026, 10, 26, 15, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 10, 26, 15, 0, tzinfo=UTC)
 FAITH_DOC = Document(page_content="Faith is trust in Jesus Christ.",
                      metadata={"source": "topical_guide", "topic": "faith"})
 
@@ -117,7 +117,7 @@ def _ask(client, question="What is faith?", *, user_id="", ip="", role="", histo
 
 def _spend(db, usd, purpose="answer", at=None):
     db.add(AiCostLog(purpose=purpose, kind="chat", model="gpt-4o-mini", usd=usd,
-                     created_at=at or datetime.now(timezone.utc)))
+                     created_at=at or datetime.now(UTC)))
     db.commit()
 
 
@@ -168,13 +168,13 @@ def test_budget_counts_today_and_this_month(db, monkeypatch):
     _spend(db, 0.04, at=NOW - timedelta(hours=2))
     _spend(db, 0.50, purpose="eval", at=NOW - timedelta(hours=1))  # monthly only
     _spend(db, 1.00, at=NOW - timedelta(days=3))
-    _spend(db, 9.00, at=datetime(2026, 9, 30, 23, 0, tzinfo=timezone.utc))  # last month
+    _spend(db, 9.00, at=datetime(2026, 9, 30, 23, 0, tzinfo=UTC))  # last month
     status = budget_status(db, NOW)
     assert status.spent_today == pytest.approx(0.04)
     assert status.spent_month == pytest.approx(1.54)
     assert status.reached is None
-    assert status.day_resets_at == datetime(2026, 10, 27, tzinfo=timezone.utc)
-    assert status.month_resets_at == datetime(2026, 11, 1, tzinfo=timezone.utc)
+    assert status.day_resets_at == datetime(2026, 10, 27, tzinfo=UTC)
+    assert status.month_resets_at == datetime(2026, 11, 1, tzinfo=UTC)
 
 
 def test_daily_then_monthly_budget_reached(db, monkeypatch):
@@ -183,12 +183,12 @@ def test_daily_then_monthly_budget_reached(db, monkeypatch):
     assert budget_status(db, NOW).reached == "daily"
     _spend(db, 2.95, at=NOW - timedelta(days=2))
     status = budget_status(db, NOW)
-    assert status.reached == "monthly" and status.resets_at == datetime(2026, 11, 1, tzinfo=timezone.utc)
+    assert status.reached == "monthly" and status.resets_at == datetime(2026, 11, 1, tzinfo=UTC)
 
 
 def test_december_resets_in_january(db):
-    assert budget_status(db, datetime(2026, 12, 31, 23, tzinfo=timezone.utc)).month_resets_at == \
-        datetime(2027, 1, 1, tzinfo=timezone.utc)
+    assert budget_status(db, datetime(2026, 12, 31, 23, tzinfo=UTC)).month_resets_at == \
+        datetime(2027, 1, 1, tzinfo=UTC)
 
 
 # --- passage search when the budget is used up ------------------------------------

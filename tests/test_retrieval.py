@@ -32,7 +32,7 @@ def doc(text, topic=None):
 class FakeEmbeddings(Embeddings):
     """Embeds by keyword: each text becomes a unit vector over a tiny vocabulary."""
 
-    VOCAB = ["faith", "baptism", "tithing", "prayer"]
+    VOCAB = ("faith", "baptism", "tithing", "prayer")
 
     def _embed(self, text):
         v = np.array([text.lower().count(w) for w in self.VOCAB], dtype=float) + 1e-3
@@ -119,7 +119,7 @@ def test_vector_and_passage_counts_must_match(tmp_path):
 
 @pytest.mark.anyio
 async def test_vector_search_returns_nearest_first(tmp_path):
-    docs, embeddings = _build(tmp_path, ["faith and prayer", "baptism by immersion", "tithing is a tenth"])
+    _docs, embeddings = _build(tmp_path, ["faith and prayer", "baptism by immersion", "tithing is a tenth"])
     index, vector_docs = load_vector_index(tmp_path)
     search = VectorSearch(index, vector_docs, embeddings, k=2)
     hits = await search.search_with_distances("baptism")

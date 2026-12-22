@@ -11,7 +11,14 @@ import pytest
 from langchain_core.documents import Document
 
 import src.backend.main as backend
-from src.backend.claims import NOT_FOUND, Verdicts, check_claims, declined, not_found_reply, split_sentences
+from src.backend.claims import (
+    NOT_FOUND,
+    Verdicts,
+    check_claims,
+    declined,
+    not_found_reply,
+    split_sentences,
+)
 
 PASSAGES = ["Emma Hale Smith married Joseph Smith in 1827. She was the first president of the Relief Society."]
 

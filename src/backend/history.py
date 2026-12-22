@@ -7,7 +7,7 @@ Next.js server alongside the API key (see verify_api_key in main.py).
 """
 
 from collections.abc import Sequence
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -88,7 +88,7 @@ def save_turn(
     conversation instead of failing the answer the user already paid for.
     Returns the conversation id. Commits; raises SQLAlchemyError on failure.
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     conversation = _owned(db, user_id, conversation_id) if conversation_id else None
     if conversation is None:
         conversation = ChatConversation(
