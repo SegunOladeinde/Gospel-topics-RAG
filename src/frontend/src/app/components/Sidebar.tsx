@@ -1,14 +1,17 @@
 "use client";
-import { useState } from "react";
-import { BookOpen, MessageSquarePlus, X, ChevronLeft, Trash2 } from "lucide-react";
+import { useState, type Ref } from "react";
+import { ChevronsLeft, Plus, Trash2, X } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
+import { APP_NAME, TAGLINE } from "@/lib/brand";
 import type { ConversationSummary } from "../types";
 
 interface Props {
-    isOpen: boolean;
-    isCollapsed: boolean;
-    onToggleCollapse: () => void;
+    // Below 1024px the sidebar is a drawer (see .app-drawer in globals.css):
+    // open shows it. From 1024px it's a column, and collapsed hides it.
+    open: boolean;
+    collapsed: boolean;
     onClose: () => void;
+    onCollapse: () => void;
     onNewChat: () => void;
     conversations: ConversationSummary[];
     activeConversationId: string | null;
@@ -17,13 +20,15 @@ interface Props {
     // While an answer is on its way, chats can't be deleted.
     isBusy: boolean;
     isSignedIn: boolean;
-    isMobile: boolean;
+    firstFocusRef?: Ref<HTMLButtonElement>;
 }
 
+export const DRAWER_ID = "chat-drawer";
+
 export function Sidebar({
-    isOpen, isCollapsed, onToggleCollapse, onClose, onNewChat,
+    open, collapsed, onClose, onCollapse, onNewChat,
     conversations, activeConversationId, onSelectConversation, onDeleteConversation,
-    isBusy, isSignedIn, isMobile
+    isBusy, isSignedIn, firstFocusRef,
 }: Props) {
     // The chat showing the "Delete this chat?" confirm step, if any.
     const [confirmingId, setConfirmingId] = useState<string | null>(null);
@@ -38,154 +43,133 @@ export function Sidebar({
         setFailedId(ok ? null : id);
     };
 
-    const widthClass = (!isMobile && isCollapsed) ? "w-[68px]" : "w-64";
-
     return (
-        <aside
-            className={`fixed inset-y-0 left-0 z-40 flex shrink-0 flex-col transition-all duration-300 ease-in-out
-        ${widthClass} ${isOpen ? "translate-x-0" : "-translate-x-full"}
-        md:static md:z-auto
-        bg-white/40 backdrop-blur-2xl border-r border-white/60 shadow-sm
-        dark:bg-neutral-950/40 dark:backdrop-blur-2xl dark:border-white/10`}
-        >
-            <div className={`flex items-center py-5 ${isCollapsed ? "px-4 justify-center" : "px-5 justify-between"}`}>
-                <div className="flex items-center gap-2.5 overflow-hidden">
-                    <div className="flex shrink-0 h-7 w-7 items-center justify-center rounded-lg bg-[#7c6cfc]/20">
-                        <BookOpen size={14} className="text-[#7c6cfc]" />
+        <>
+            <aside
+                id={DRAWER_ID}
+                aria-label="Chats"
+                data-open={open}
+                data-collapsed={collapsed}
+                className="app-drawer flex shrink-0 flex-col border-r border-rule bg-leaf"
+            >
+                <div className="flex items-start gap-2 px-5 pt-5">
+                    <div className="min-w-0 flex-1">
+                        <p className="font-serif text-[19px] font-[650] leading-tight text-ink">{APP_NAME}</p>
+                        <p className="mt-1 text-[13px] leading-snug text-ink-soft">{TAGLINE}</p>
                     </div>
-                    {!isCollapsed && (
-                        <span className="text-sm font-semibold whitespace-nowrap text-slate-800 dark:text-neutral-100">
-                            Gospel RAG
-                        </span>
-                    )}
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        aria-label="Close chats"
+                        className="app-close-button -mr-2 h-11 w-11 shrink-0 items-center justify-center rounded-md text-ink-soft hover:bg-paper-deep hover:text-ink"
+                    >
+                        <X size={18} aria-hidden="true" />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={onCollapse}
+                        aria-label="Hide chats"
+                        title="Hide chats"
+                        className="app-collapse-button -mr-2 h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-soft hover:bg-paper-deep hover:text-ink"
+                    >
+                        <ChevronsLeft size={18} aria-hidden="true" />
+                    </button>
                 </div>
 
-                {isMobile ? (
-                    <button onClick={onClose} className="rounded-md p-1 text-slate-400 hover:text-slate-700 dark:text-neutral-500 dark:hover:text-neutral-300">
-                        <X size={16} />
+                <div className="px-4 pb-4 pt-5">
+                    <button
+                        ref={firstFocusRef}
+                        type="button"
+                        onClick={onNewChat}
+                        className="flex min-h-11 w-full items-center gap-2 rounded-md border border-rule bg-paper px-3 text-[15px] font-semibold text-ink hover:bg-paper-deep"
+                    >
+                        <Plus size={17} aria-hidden="true" />
+                        New question
                     </button>
-                ) : (
-                    !isCollapsed && (
-                        <button onClick={onToggleCollapse} className="rounded-md p-1 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 text-slate-500 dark:text-neutral-400 lg:opacity-100">
-                            <ChevronLeft size={16} />
-                        </button>
-                    )
-                )}
-            </div>
+                </div>
 
-            <div className={`px-3 pb-3`}>
-                <button
-                    type="button"
-                    onClick={onNewChat}
-                    className={`flex items-center justify-center rounded-xl text-sm font-medium transition-all duration-200
-            ${isCollapsed ? "w-10 h-10 mx-auto p-0" : "w-full gap-2.5 px-3.5 py-2.5"}
-            /* Light */ border border-white/60 bg-white/40 text-slate-700 shadow-sm hover:bg-white/60
-            /* Dark */ dark:border dark:border-white/[0.05] dark:bg-white/[0.03] dark:text-neutral-200 dark:hover:border-white/[0.1] dark:hover:bg-white/[0.05]`}
-                    title={isCollapsed ? "New Chat" : undefined}
-                >
-                    <MessageSquarePlus size={15} className="shrink-0 text-slate-500 dark:text-neutral-300" />
-                    {!isCollapsed && <span>New Chat</span>}
-                </button>
-            </div>
-
-            <nav className={`flex-1 overflow-y-auto px-3 py-2 transition-opacity duration-200 ${isCollapsed ? "opacity-0 invisible" : "opacity-100 visible"}`}>
-                <p className="mb-2 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-neutral-500">Recent</p>
-                {conversations.length > 0 ? (
-                    <ul className="space-y-0.5">
-                        {conversations.map((conversation) => {
-                            const isActive = conversation.id === activeConversationId;
-                            if (confirmingId === conversation.id) {
-                                const isDeleting = deletingId === conversation.id;
+                <nav aria-label="Your chats" className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+                    <h2 className="mb-1.5 px-2 font-serif text-sm italic text-ink-soft">Your chats</h2>
+                    {conversations.length > 0 ? (
+                        <ul className="space-y-0.5">
+                            {conversations.map((conversation) => {
+                                const isActive = conversation.id === activeConversationId;
+                                if (confirmingId === conversation.id) {
+                                    const isDeleting = deletingId === conversation.id;
+                                    return (
+                                        <li key={conversation.id} className="rounded-md border border-rule bg-paper px-3 py-2.5 text-sm">
+                                            <p className="text-ink">Delete this chat? This can&apos;t be undone.</p>
+                                            <div className="mt-2 flex gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => confirmDelete(conversation.id)}
+                                                    disabled={isDeleting}
+                                                    className="min-h-11 rounded-md bg-error px-3 text-sm font-semibold text-paper disabled:opacity-60 sm:min-h-8"
+                                                >
+                                                    {isDeleting ? "Deleting…" : "Delete"}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setConfirmingId(null)}
+                                                    disabled={isDeleting}
+                                                    className="min-h-11 rounded-md px-3 text-sm font-semibold text-ink-soft hover:bg-paper-deep sm:min-h-8"
+                                                >
+                                                    Cancel
+                                                </button>
+                                            </div>
+                                        </li>
+                                    );
+                                }
                                 return (
-                                    <li
-                                        key={conversation.id}
-                                        className="rounded-lg px-2.5 py-2 text-sm bg-red-50/80 dark:bg-red-500/10"
-                                    >
-                                        <p className="truncate text-slate-700 dark:text-neutral-300">Delete this chat?</p>
-                                        <div className="mt-1.5 flex gap-2">
-                                            <button
-                                                type="button"
-                                                onClick={() => confirmDelete(conversation.id)}
-                                                disabled={isDeleting}
-                                                className="rounded-md bg-red-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-500 disabled:opacity-50"
-                                            >
-                                                {isDeleting ? "Deleting…" : "Delete"}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setConfirmingId(null)}
-                                                disabled={isDeleting}
-                                                className="rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-black/5 dark:text-neutral-300 dark:hover:bg-white/10"
-                                            >
-                                                Cancel
-                                            </button>
-                                        </div>
+                                    <li key={conversation.id} className="group relative">
+                                        <button
+                                            type="button"
+                                            onClick={() => onSelectConversation(conversation.id)}
+                                            aria-current={isActive ? "page" : undefined}
+                                            title={conversation.title}
+                                            className={`w-full rounded-md py-2.5 pl-3 pr-11 text-left text-[15px] leading-snug
+                                                ${isActive ? "bg-paper-deep text-ink shadow-[inset_2px_0_0_var(--gilt)]" : "text-ink hover:bg-paper-deep"}`}
+                                        >
+                                            <span className="block truncate">{conversation.title}</span>
+                                            {failedId === conversation.id && (
+                                                <span className="block text-[13px] text-error">Couldn&apos;t delete. Try again.</span>
+                                            )}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setFailedId(null);
+                                                setConfirmingId(conversation.id);
+                                            }}
+                                            disabled={isBusy}
+                                            aria-label={`Delete chat: ${conversation.title}`}
+                                            title="Delete chat"
+                                            className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-ink-soft
+                                                hover:text-error focus-visible:opacity-100 disabled:cursor-not-allowed disabled:opacity-0
+                                                [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
+                                        >
+                                            <Trash2 size={15} aria-hidden="true" />
+                                        </button>
                                     </li>
                                 );
-                            }
-                            return (
-                                <li key={conversation.id} className="group relative">
-                                    <button
-                                        type="button"
-                                        onClick={() => onSelectConversation(conversation.id)}
-                                        aria-current={isActive ? "page" : undefined}
-                                        title={conversation.title}
-                                        className={`w-full rounded-lg py-2 pl-2.5 pr-8 text-left text-sm transition-colors
-                                            ${isActive
-                                                ? "bg-white/60 text-slate-900 dark:bg-white/[0.08] dark:text-white"
-                                                : "text-slate-700 hover:bg-white/50 dark:text-neutral-300 dark:hover:bg-white/[0.05]"}`}
-                                    >
-                                        <p className="truncate">{conversation.title}</p>
-                                        {failedId === conversation.id && (
-                                            <p className="text-[11px] text-red-600 dark:text-red-400">Couldn&apos;t delete. Try again.</p>
-                                        )}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setFailedId(null);
-                                            setConfirmingId(conversation.id);
-                                        }}
-                                        disabled={isBusy}
-                                        aria-label={`Delete chat: ${conversation.title}`}
-                                        title="Delete chat"
-                                        className={`absolute right-1.5 top-2 rounded-md p-1 text-slate-400 transition-opacity
-                                            hover:bg-black/5 hover:text-red-600 dark:text-neutral-500 dark:hover:bg-white/10 dark:hover:text-red-400
-                                            focus-visible:opacity-100 disabled:cursor-not-allowed disabled:opacity-0
-                                            ${isMobile ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
-                                    >
-                                        <Trash2 size={14} />
-                                    </button>
-                                </li>
-                            );
-                        })}
-                    </ul>
-                ) : (
-                    <p className="px-2.5 text-sm text-slate-500 dark:text-neutral-600">No conversations yet</p>
-                )}
-                {!isSignedIn && (
-                    <p className="mt-3 px-2.5 text-[11px] leading-relaxed text-slate-500 dark:text-neutral-500">
-                        Sign in to save your chats.
-                    </p>
-                )}
-            </nav>
+                            })}
+                        </ul>
+                    ) : (
+                        <p className="px-2 text-sm text-ink-soft">No chats yet.</p>
+                    )}
+                    {!isSignedIn && (
+                        <p className="mt-3 px-2 text-sm leading-snug text-ink-soft">
+                            Sign in to keep your chats and get 7 AI answers a day.
+                        </p>
+                    )}
+                </nav>
 
-            <div className={`border-t border-white/40 dark:border-white/[0.05] ${isCollapsed ? "flex justify-center py-3" : "px-4 py-3"}`}>
-                {isCollapsed ? (
-                    <div className="flex h-10 items-center justify-center" title="Toggle Theme">
-                        <ThemeToggle iconOnly />
-                    </div>
-                ) : (
+                <div className="border-t border-rule px-3 py-2">
                     <ThemeToggle />
-                )}
-            </div>
-
-            {!isCollapsed && (
-                <div className="space-y-2 border-t border-white/40 px-5 py-4 dark:border-white/[0.05]">
-                    <p className="text-[11px] leading-relaxed text-slate-500 dark:text-neutral-500">Grounded in the Bible Dictionary, Topical Guide, Gospel Topics, the Institute manuals (Book of Mormon, Foundations of the Restoration) and Church History Topics.</p>
-                    <p className="text-[11px] leading-relaxed text-slate-500 dark:text-neutral-500">Not affiliated with The Church of Jesus Christ of Latter-day Saints.</p>
                 </div>
-            )}
-        </aside>
+            </aside>
+            {/* Dims the page behind the open drawer; hidden from 1024px (globals.css). */}
+            <div aria-hidden="true" onClick={onClose} className="app-scrim fixed inset-0 z-30 bg-scrim" />
+        </>
     );
 }

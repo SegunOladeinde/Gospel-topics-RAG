@@ -86,19 +86,19 @@ export function limitMessage(error: ChatError, now?: Date, locale?: string, time
 }
 
 // Text for the remaining-questions indicator, or null to show nothing
-// (admins get the "Admin · unlimited" badge instead; no usage = no limits).
+// (admins get the "Admin, no limit" badge instead; no usage = no limits).
 export function usageLabel(usage: Usage | null, now?: Date, locale?: string, timeZone?: string): string | null {
   if (!usage || usage.is_admin || usage.limit === null || usage.remaining === null) return null;
   if (usage.is_guest) {
     return usage.remaining > 0
-      ? "1 free question · sign in for 7 a day"
-      : "Free question used · sign in for 7 a day";
+      ? "1 free question. Sign in for 7 a day."
+      : "Free question used. Sign in for 7 a day.";
   }
   if (usage.remaining > 0) {
     return `${usage.remaining} of ${usage.limit} questions left`;
   }
   return usage.reset_at
-    ? `No questions left · more at ${formatResetTime(usage.reset_at, now, locale, timeZone)}`
+    ? `No questions left. More at ${formatResetTime(usage.reset_at, now, locale, timeZone)}.`
     : "No questions left";
 }
 

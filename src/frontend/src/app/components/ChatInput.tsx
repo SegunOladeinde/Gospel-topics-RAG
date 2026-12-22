@@ -1,12 +1,13 @@
 "use client";
-import { Send, Square } from "lucide-react";
+import { ArrowUp, Square } from "lucide-react";
 import { useLayoutEffect, useRef, type FormEvent, type KeyboardEvent } from "react";
 import { MAX_QUESTION_CHARS, counterText, isSendKey } from "@/lib/chatInput";
+import { SiteFooter } from "./SiteFooter";
 
 // The box grows with the text up to this many lines, then scrolls.
 const MAX_LINES = 6;
-const LINE_HEIGHT_PX = 24;
-const VERTICAL_PADDING_PX = 12; // py-1.5 on the textarea; scrollHeight includes it
+const LINE_HEIGHT_PX = 26;
+const VERTICAL_PADDING_PX = 16; // py-2 on the textarea; scrollHeight includes it
 
 interface Props {
     value: string;
@@ -20,6 +21,8 @@ interface Props {
     canStop?: boolean;
 }
 
+// The question box, pinned to the bottom of the chat column (the answers
+// scroll above it), with the usage line and the footer under it.
 export function ChatInput({ value, onChange, onSubmit, isLoading, usageText, onStop, canStop = false }: Props) {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const counter = counterText(value.length);
@@ -45,84 +48,70 @@ export function ChatInput({ value, onChange, onSubmit, isLoading, usageText, onS
     };
 
     const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-        if (
-            isSendKey({
-                key: e.key,
-                shiftKey: e.shiftKey,
-                isComposing: e.nativeEvent.isComposing,
-                keyCode: e.keyCode,
-            })
-        ) {
+        if (isSendKey({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing, keyCode: e.keyCode })) {
             e.preventDefault();
             submit();
         }
     };
 
     return (
-        <div className="sticky bottom-0 mt-auto pt-4 pb-4 px-4 md:pt-6 md:pb-6 md:px-6">
-            <form
-                onSubmit={handleSubmit}
-                className="mx-auto flex w-full max-w-full md:max-w-2xl lg:max-w-3xl items-end gap-3 rounded-2xl px-4 py-3
-          bg-white/50 backdrop-blur-2xl border border-white/60 shadow-sm
-          dark:bg-neutral-900/50 dark:backdrop-blur-2xl dark:border-white/10
-          focus-within:border-[#7c6cfc]/60 dark:focus-within:border-[#7c6cfc]/50 transition-all duration-300"
-            >
-                {/* 16px text: anything smaller makes iOS Safari zoom in on focus. */}
-                <textarea
-                    ref={textareaRef}
-                    rows={1}
-                    value={value}
-                    // maxLength stops typing/pasting; the slice also covers autofill and scripts.
-                    onChange={(e) => onChange(e.target.value.slice(0, MAX_QUESTION_CHARS))}
-                    onKeyDown={handleKeyDown}
-                    placeholder="Ask a doctrinal question..."
-                    disabled={isLoading}
-                    maxLength={MAX_QUESTION_CHARS}
-                    aria-label="Your question"
-                    enterKeyHint="send"
-                    style={{ lineHeight: `${LINE_HEIGHT_PX}px` }}
-                    className="flex-1 min-w-0 resize-none bg-transparent py-1.5 text-base outline-none disabled:opacity-50 relative z-10
-            text-slate-900 placeholder:text-slate-500
-            dark:text-neutral-100 dark:placeholder:text-neutral-500"
-                />
-                {canStop && onStop ? (
-                    <button
-                        type="button"
-                        onClick={onStop}
-                        aria-label="Stop generating"
-                        title="Stop"
-                        className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-all duration-200
-                          bg-slate-800 text-white hover:bg-slate-700 active:scale-95
-                          dark:bg-neutral-200 dark:text-neutral-900 dark:hover:bg-white"
-                    >
-                        <Square size={12} fill="currentColor" />
-                    </button>
-                ) : (
-                    <button
-                        type="submit"
-                        disabled={isLoading || !value.trim()}
-                        aria-label="Send message"
-                        className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#7c6cfc] text-white transition-all duration-200 hover:bg-[#9b8dff] hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
-                    >
-                        <Send size={15} className="-ml-0.5" />
-                    </button>
-                )}
-            </form>
-            {(usageText || counter) && (
-                <div className="mx-auto mt-2 flex w-full max-w-full md:max-w-2xl lg:max-w-3xl items-center justify-between gap-3 px-1 text-xs text-slate-500 dark:text-neutral-500">
-                    <p aria-live="polite" className="min-w-0 flex-1 text-center">
+        <div className="shrink-0 border-t border-rule bg-paper px-3 pb-[max(8px,env(safe-area-inset-bottom))] pt-3 sm:px-6 lg:border-t-0 lg:px-10 lg:pb-3">
+            <div className="mx-auto w-full max-w-[700px]">
+                <form
+                    onSubmit={handleSubmit}
+                    className="flex items-end gap-2 rounded-lg border border-ink-soft bg-leaf py-1.5 pl-4 pr-1.5 focus-within:border-blue focus-within:ring-1 focus-within:ring-blue"
+                >
+                    {/* 17px text: anything under 16px makes iOS Safari zoom in on focus. */}
+                    <textarea
+                        ref={textareaRef}
+                        rows={1}
+                        value={value}
+                        // maxLength stops typing/pasting; the slice also covers autofill and scripts.
+                        onChange={(e) => onChange(e.target.value.slice(0, MAX_QUESTION_CHARS))}
+                        onKeyDown={handleKeyDown}
+                        placeholder="Ask a gospel question"
+                        disabled={isLoading}
+                        maxLength={MAX_QUESTION_CHARS}
+                        aria-label="Your question"
+                        enterKeyHint="send"
+                        style={{ lineHeight: `${LINE_HEIGHT_PX}px` }}
+                        className="min-w-0 flex-1 resize-none bg-transparent py-2 font-serif text-[17px] text-ink outline-none
+                          placeholder:italic placeholder:text-ink-soft disabled:opacity-60"
+                    />
+                    {canStop && onStop ? (
+                        <button
+                            type="button"
+                            onClick={onStop}
+                            aria-label="Stop generating"
+                            title="Stop"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-ink text-paper hover:opacity-90"
+                        >
+                            <Square size={13} fill="currentColor" aria-hidden="true" />
+                        </button>
+                    ) : (
+                        <button
+                            type="submit"
+                            disabled={isLoading || !value.trim()}
+                            aria-label="Send message"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-blue text-paper hover:opacity-90
+                              disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                            <ArrowUp size={19} strokeWidth={2.2} aria-hidden="true" />
+                        </button>
+                    )}
+                </form>
+                <div className="mt-1.5 flex items-center justify-between gap-3 px-1 text-[13px] text-ink-soft">
+                    <p aria-live="polite" className="min-w-0 flex-1">
                         {usageText}
                     </p>
                     {counter && (
-                        <p
-                            aria-live="polite"
-                            className={`shrink-0 tabular-nums ${value.length >= MAX_QUESTION_CHARS ? "text-amber-600 dark:text-amber-400" : ""}`}
-                        >
+                        <p aria-live="polite" className={`shrink-0 tabular-nums ${value.length >= MAX_QUESTION_CHARS ? "font-semibold text-gilt-text" : ""}`}>
                             {counter}
                         </p>
                     )}
                 </div>
-            )}
+                <SiteFooter className="px-1" />
+            </div>
         </div>
     );
 }

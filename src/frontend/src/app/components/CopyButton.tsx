@@ -30,15 +30,11 @@ export function CopyButton({ text, disabled = false }: { text: string; disabled?
             onClick={copy}
             disabled={disabled}
             aria-label={state === "copied" ? "Answer copied" : "Copy answer"}
-            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors
-              text-slate-500 hover:bg-black/5 hover:text-slate-800
-              dark:text-neutral-400 dark:hover:bg-white/[0.06] dark:hover:text-neutral-200
-              disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm text-ink-soft hover:bg-paper-deep hover:text-ink
+              disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9"
         >
-            {state === "copied" ? <Check size={13} /> : <Copy size={13} />}
-            <span aria-live="polite">
-                {state === "copied" ? "Copied" : state === "failed" ? "Couldn't copy" : "Copy"}
-            </span>
+            {state === "copied" ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+            <span aria-live="polite">{state === "copied" ? "Copied" : state === "failed" ? "Couldn't copy" : "Copy"}</span>
         </button>
     );
 }

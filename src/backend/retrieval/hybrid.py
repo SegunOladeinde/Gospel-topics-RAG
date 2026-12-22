@@ -12,6 +12,8 @@ from typing import Protocol
 
 from langchain_core.documents import Document
 
+from src.backend.retrieval.references import rank_by_reference
+
 
 class _Search(Protocol):
     size: int
@@ -47,7 +49,8 @@ class HybridRetriever:
 
     async def ainvoke(self, query: str) -> list[Document]:
         vector_docs, keyword_docs = await asyncio.gather(self.vector.ainvoke(query), self.keyword.ainvoke(query))
-        return reciprocal_rank_fusion([vector_docs, keyword_docs], self.weights, self.c)
+        fused = reciprocal_rank_fusion([vector_docs, keyword_docs], self.weights, self.c)
+        return rank_by_reference(query, fused)
 
     def chunk_counts(self) -> dict[str, int]:
         return {"vector": self.vector.size, "keyword": self.keyword.size}

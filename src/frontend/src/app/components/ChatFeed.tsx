@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { MessageBubble } from "./MessageBubble";
+import { CircleAlert } from "lucide-react";
 import { SignInButton } from "@clerk/nextjs";
+import { MessageBubble } from "./MessageBubble";
 import type { Message } from "../types";
 import { limitMessage, type ChatError } from "@/lib/usage";
 import { scrollActionFor, type FeedSnapshot } from "@/lib/chatScroll";
@@ -12,20 +13,37 @@ interface Props {
     error: ChatError | null;
 }
 
-function ThinkingBubble() {
+function Thinking() {
     return (
-        <div className="flex justify-start">
-            <div className="flex items-center gap-1.5 rounded-2xl rounded-bl-sm border px-5 py-4 relative
-        border-white/80 bg-white/40 shadow-[0_8px_30px_rgb(0,0,0,0.06)] backdrop-blur-xl
-        dark:bg-white/[0.02] dark:backdrop-blur-2xl dark:border-white/[0.05]">
+        <p role="status" className="flex items-center gap-2 font-serif text-[17px] italic text-ink-soft">
+            Searching the sources
+            <span aria-hidden="true" className="inline-flex gap-1">
                 {[0, 1, 2].map((i) => (
-                    <span
-                        key={i}
-                        className="h-1.5 w-1.5 rounded-full animate-pulse bg-slate-400 dark:bg-neutral-400 relative z-10"
-                        style={{ animationDelay: `${i * 0.15}s`, animationDuration: "0.8s" }}
-                    />
+                    <span key={i} className="ink-dot h-1.5 w-1.5 rounded-full bg-ink-soft" style={{ animationDelay: `${i * 0.18}s` }} />
                 ))}
-            </div>
+            </span>
+        </p>
+    );
+}
+
+function ErrorNote({ error }: { error: ChatError }) {
+    return (
+        <div role="alert" className="flex gap-3 rounded-r-md border border-l-4 border-rule border-l-error bg-leaf px-4 py-3.5 text-[15.5px] text-ink">
+            <CircleAlert size={18} className="mt-0.5 shrink-0 text-error" aria-hidden="true" />
+            {error.code === "GUEST_LIMIT_REACHED" ? (
+                <div className="flex flex-col items-start gap-3">
+                    <p>{limitMessage(error)}</p>
+                    <SignInButton mode="modal">
+                        <button type="button" className="min-h-11 rounded-md bg-blue px-4 text-[15px] font-semibold text-paper hover:opacity-90 sm:min-h-9">
+                            Sign in to continue
+                        </button>
+                    </SignInButton>
+                </div>
+            ) : error.code === "USER_LIMIT_REACHED" ? (
+                <p>{limitMessage(error)}</p>
+            ) : (
+                <p>{error.message}</p>
+            )}
         </div>
     );
 }
@@ -79,13 +97,15 @@ export function ChatFeed({ messages, isLoading, error }: Props) {
         } else if (action === "bottom-instant") {
             anchorRef.current?.scrollIntoView({ behavior: "instant", block: "end" });
         } else if (action === "message-start") {
+            // The question the answer belongs to, so its heading stays in view.
+            const start = next.lastRole === "assistant" && messages.at(-2)?.role === "user" ? next.count - 2 : next.count - 1;
             feedRef.current
-                ?.querySelector(`[data-message-index="${next.count - 1}"]`)
+                ?.querySelector(`[data-message-index="${start}"]`)
                 ?.scrollIntoView({ behavior: "smooth", block: "start" });
         }
     }, [messages, error]);
 
-    // The thinking dots appear just after your question; keep them in view.
+    // "Searching the sources" appears just after your question; keep it in view.
     useEffect(() => {
         if (isLoading && !userScrolledUpRef.current) {
             anchorRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -93,39 +113,28 @@ export function ChatFeed({ messages, isLoading, error }: Props) {
     }, [isLoading]);
 
     return (
-        <div ref={feedRef} className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 pb-40 md:px-6">
+        <div ref={feedRef} className="mx-auto flex w-full max-w-[700px] flex-col px-5 pb-10 pt-7 sm:px-10 sm:pt-10">
             {messages.map((msg, i) => (
-                // scroll-mt keeps the start of an answer clear of the sticky header.
-                <div key={i} data-message-index={i} className="scroll-mt-20">
-                    <MessageBubble message={msg} />
+                // Each question after the first starts a new section, under a rule.
+                <div
+                    key={i}
+                    data-message-index={i}
+                    className={`scroll-mt-6 ${msg.role === "user" ? (i > 0 ? "mt-10 border-t border-rule pt-9" : "") : "mt-5"}`}
+                >
+                    <MessageBubble message={msg} index={i} />
                 </div>
             ))}
 
-            {/* Dots only until the answer starts streaming in. */}
-            {isLoading && messages.at(-1)?.role !== "assistant" && <ThinkingBubble />}
+            {/* Only until the answer starts streaming in. */}
+            {isLoading && messages.at(-1)?.role !== "assistant" && (
+                <div className="mt-5">
+                    <Thinking />
+                </div>
+            )}
 
             {error && (
-                <div className="rounded-2xl border px-5 py-4 text-sm relative overflow-hidden backdrop-blur-md
-          border-red-200/80 bg-red-50/80 text-red-700
-          dark:bg-red-500/10 dark:border-red-500/20 dark:backdrop-blur-xl dark:text-red-400">
-                    <span className="relative z-10 font-medium">
-                        {error.code === "GUEST_LIMIT_REACHED" ? (
-                            <div className="flex flex-col gap-3">
-                                <div>{limitMessage(error)}</div>
-                                <div>
-                                    <SignInButton mode="modal">
-                                        <button className="rounded-lg bg-[#7c6cfc] px-4 py-2 text-sm font-medium text-white transition-all hover:bg-[#9b8dff] hover:scale-[1.03] active:scale-95 shadow-sm">
-                                            Sign In to Continue
-                                        </button>
-                                    </SignInButton>
-                                </div>
-                            </div>
-                        ) : error.code === "USER_LIMIT_REACHED" ? (
-                            limitMessage(error)
-                        ) : (
-                            `⚠ ${error.message}`
-                        )}
-                    </span>
+                <div className="mt-6">
+                    <ErrorNote error={error} />
                 </div>
             )}
 

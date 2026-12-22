@@ -25,6 +25,11 @@ from sqlalchemy import text
 
 from src.backend.retrieval.hybrid import reciprocal_rank_fusion
 from src.backend.retrieval.keyword import full_text_query
+from src.backend.retrieval.references import (
+    find_references,
+    rank_by_reference,
+    reference_score,
+)
 from src.backend.retrieval.sparse_bm25 import SparseBm25
 
 
@@ -242,7 +247,7 @@ class PgvectorRetriever:
         return await self.transport.search(embedding, full_text_query(query), self.k)
 
     async def ainvoke(self, query: str) -> list[Document]:
-        return [
+        return rank_by_reference(query, [
             Document(
                 page_content=row["content"],
                 metadata={
@@ -253,7 +258,7 @@ class PgvectorRetriever:
                 },
             )
             for row in await self.search_rows(query)
-        ]
+        ])
 
     def chunk_counts(self) -> dict[str, int]:
         # One table serves both searches.
@@ -432,7 +437,8 @@ class PgvectorBm25Retriever:
 
     async def ainvoke(self, query: str, embedding: list[float] | None = None) -> list[Document]:
         semantic, keyword_docs, similarity = await self.search(query, embedding)
-        return fuse_with_cutoff(semantic, keyword_docs, similarity, self.weights, self.min_similarity)
+        return rank_by_reference(
+            query, fuse_with_cutoff(semantic, keyword_docs, similarity, self.weights, self.min_similarity))
 
     async def ainvoke_scored(self, query: str, embedding: list[float] | None = None) -> list[tuple[Document, float]]:
         """ainvoke(), with each passage's similarity to the question."""
@@ -470,6 +476,10 @@ class GroupedRetriever:
     stones?" was closest to the section on the Urim and Thummim; BM25 finds
     "Obtaining Light Was a Growing Experience").
 
+    When the question names a scripture reference ("Alma 32"), a study
+    section whose title or Scriptures line names it is added whatever its
+    similarity, and passages about the reference come first (references.py).
+
     One embedding per question, shared by both searches, which run together.
     """
 
@@ -500,12 +510,21 @@ class GroupedRetriever:
             floor = min(floor, best_core)
         if weak_core and self.weak_core_floor is not None:
             floor = min(floor, self.weak_core_floor)  # only ever lowered
-        extra = [doc for doc in added if similarity.get(doc.metadata["chunk_id"], 0.0) >= floor][: self.max_added]
+        extra = [doc for doc in added if similarity.get(doc.metadata["chunk_id"], 0.0) >= floor]
+        if wanted := find_references(query):
+            # A section whose title or Scriptures line names the question's
+            # reference is about it, however its wording compares.
+            # Keyword hits too: the reference's own words find it even when
+            # its similarity is below the keyword cutoff.
+            candidates = added + [doc for doc in keyword if doc not in added]
+            about = [doc for doc in candidates if reference_score(doc, wanted) >= 2]
+            extra = about + [doc for doc in extra if doc not in about]
+        extra = extra[: self.max_added]
         if weak_core and self.weak_core_keyword_min_similarity is not None:
             chosen = {doc.metadata["chunk_id"] for doc in extra}
             extra += [doc for doc in keyword if doc.metadata["chunk_id"] not in chosen
                       and similarity.get(doc.metadata["chunk_id"], 0.0) >= self.weak_core_keyword_min_similarity][:1]
-        return [doc for doc, _ in core] + extra
+        return rank_by_reference(query, [doc for doc, _ in core] + extra)
 
     def is_stale(self) -> bool:
         return self.core.is_stale() or self.added.is_stale()

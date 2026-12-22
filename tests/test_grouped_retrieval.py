@@ -6,6 +6,7 @@ the similarities given per test. The SQL side of the collection filter is in
 test_sql_transport_filters_by_collection_with_an_exact_scan.
 """
 
+from contextlib import contextmanager
 from unittest.mock import MagicMock
 
 import pytest
@@ -100,7 +101,7 @@ def test_each_group_indexes_only_its_own_passages():
 async def test_core_passages_come_first_and_study_ones_need_the_threshold():
     # The study passages are far more similar, but can't push out the core ones.
     retriever, transport, embeddings = grouped({1: 0.50, 2: 0.45, 3: 0.80, 4: 0.70, 5: 0.40})
-    docs = await retriever.ainvoke("What does Alma 32 teach about faith?")
+    docs = await retriever.ainvoke("What does the seed comparison teach about faith?")
     assert ids(docs)[:2] == [1, 2]
     assert ids(docs)[2:] == [3, 4]  # both study passages reach 0.60; Liberty Jail (0.40) doesn't
     assert set(transport.matched) == {CORE, STUDY}  # each search filtered to its group
@@ -159,6 +160,38 @@ async def test_weak_core_adds_the_best_study_keyword_hit():
     assert ids(await with_keyword.ainvoke("Liberty Jail"))[1:] == [3, 5]
     strong_core, _, _ = grouped({**similarity, 1: 0.65}, **kwargs, weak_core_keyword_min_similarity=0.50)
     assert ids(await strong_core.ainvoke("Liberty Jail"))[1:] == [3]
+
+
+@contextmanager
+def titled(**titles):
+    """Give passages (by chunk id, "p4"=...) real section titles for one test."""
+    before = {p["chunk_id"]: p["title"] for p in PASSAGES}
+    for p in PASSAGES:
+        p["title"] = titles.get(f"p{p['chunk_id']}", p["title"])
+    try:
+        yield
+    finally:
+        for p in PASSAGES:
+            p["title"] = before[p["chunk_id"]]
+
+
+@pytest.mark.anyio
+async def test_a_named_reference_puts_its_section_first():
+    retriever, _, _ = grouped({1: 0.50, 2: 0.45, 3: 0.80, 4: 0.70, 5: 0.40})
+    with titled(p3="Alma 32:26–43. The Seed", p4="Alma 32:21. Faith and Hope"):
+        assert ids(await retriever.ainvoke("What does Alma 32 teach about faith?")) == [3, 4, 1, 2]
+        assert ids(await retriever.ainvoke("What does Alma 32:21 say?")) == [4, 1, 2, 3]  # verse 21 only
+
+
+@pytest.mark.anyio
+async def test_a_section_titled_with_the_reference_gets_past_the_floor():
+    # Too far from the question for the floor, but its title is the reference asked about.
+    retriever, _, _ = grouped({1: 0.50, 2: 0.45, 3: 0.20, 4: 0.10, 5: 0.40})
+    assert ids(await retriever.ainvoke("faith")) == [1, 2]
+    with titled(p4="Alma 32:21. Faith and Hope"):
+        docs = ids(await retriever.ainvoke("What does Alma 32:21 say?"))
+    assert docs[0] == 4
+    assert 3 not in docs  # names Alma 32 only in its text: no way past the floor
 
 
 def test_staleness_and_rebuild_cover_both_groups():
