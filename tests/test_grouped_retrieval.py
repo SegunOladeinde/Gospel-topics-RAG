@@ -194,6 +194,15 @@ async def test_a_section_titled_with_the_reference_gets_past_the_floor():
     assert 3 not in docs  # names Alma 32 only in its text: no way past the floor
 
 
+@pytest.mark.anyio
+async def test_a_section_titled_with_the_questions_whole_name_gets_past_the_floor_and_comes_first():
+    # Liberty Jail's page is far below the floor by similarity, but its title is the name asked about.
+    retriever, _, _ = grouped({1: 0.50, 2: 0.45, 3: 0.20, 4: 0.10, 5: 0.15})
+    with titled(p5="Liberty Jail"):
+        docs = ids(await retriever.ainvoke("What happened at Liberty Jail?"))
+    assert docs[0] == 5
+
+
 def test_staleness_and_rebuild_cover_both_groups():
     retriever, _, _ = grouped({i: 0.5 for i in range(1, 6)})
     retriever.core.is_stale = lambda: False

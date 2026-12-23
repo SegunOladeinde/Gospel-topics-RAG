@@ -135,3 +135,43 @@ def test_a_manual_sections_name_is_not_checked_as_a_citation():
     check = check_references(answer, ['The Spirit said, "It is better that one man should perish" (1 Nephi 4:13).'])
     assert (check.total, check.verified, check.corrections) == (1, 1, [])
     assert check.answer == answer
+
+
+def _brother_of_jared():
+    import json
+    from pathlib import Path
+    return json.loads((Path(__file__).parent / "fixtures" / "brother_of_jared.json").read_text(encoding="utf-8"))
+
+
+OBTAINING_LIGHT = "Institute Manual (Book of Mormon): Ether 2:19–3:6. Obtaining Light Was a Growing Experience"
+
+
+def test_a_title_range_across_chapters_verifies_no_single_verse():
+    # The eval's brother of Jared answer (eval/quality_v3.json), with only the
+    # section titled "Ether 2:19–3:6": Ether 3:1, which it quotes and names,
+    # stays; Ether 3:4 is inside the title's range but named nowhere, so it is
+    # not verified: it is changed (here to the verse whose wording matches,
+    # Ether 3:1) and Ether 3:24 narrowed to its chapter.
+    case = _brother_of_jared()
+    check = check_references(case["answer"], [case["passages"][OBTAINING_LIGHT]])
+    assert (check.total, check.verified) == (3, 1)
+    assert "Ether 3:4" not in check.answer
+    assert [c.original for c in check.corrections] == ["Ether 3:4", "Ether 3:24"]
+    assert check.corrections[1].replacement == "Ether 3"
+
+
+def test_a_cross_chapter_title_is_parsed_as_its_chapters():
+    title = find_references("Ether 2:19–3:6. Obtaining Light")[0]
+    assert (title.chapter, title.chapter_end, title.verses) == (2, 3, None)
+    # Before, it read as Ether 2:3 and 2:19, so "Ether 2:3" passed.
+    passage = ("Ether 2:19–3:6. Obtaining Light Was a Growing Experience\n\n"
+               "The brother of Jared built barges for the journey across the great deep.")
+    check = check_references("The brother of Jared built barges for the journey (Ether 2:3).", [passage])
+    assert check.verified == 0 and "(Ether 2)" in check.answer
+
+
+def test_a_verse_a_passage_names_is_still_verified():
+    # Topical Guide "Touch" names it: "touch these stones, O Lord, with thy finger, Ether 3:4".
+    case = _brother_of_jared()
+    check = check_references(case["answer"], list(case["passages"].values()))
+    assert (check.total, check.verified, check.corrections) == (3, 3, [])

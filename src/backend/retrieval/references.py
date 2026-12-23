@@ -22,6 +22,13 @@ from dataclasses import dataclass
 
 from langchain_core.documents import Document
 
+from src.backend.retrieval.phrases import (
+    normalise,
+    phrase_config,
+    phrase_score,
+    query_phrases,
+)
+
 _BIBLE = (
     "Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy", "Joshua", "Judges", "Ruth",
     "1 Samuel", "2 Samuel", "1 Kings", "2 Kings", "1 Chronicles", "2 Chronicles", "Ezra",
@@ -74,12 +81,13 @@ _REFERENCE = re.compile(
          *(a for aliases in _ALIASES.values() for a in aliases),
          *(f.replace("—", "-") for f in _PEARL if "—" in f)}, key=len, reverse=True))
     + r")\.?\s+(?P<chapter>\d{1,3})"
-    r"(?:\s*:\s*(?P<verse>\d{1,3})(?:" + _DASH + r"(?P<verse_end>\d{1,3})(?!\s*:))?"
+    r"(?:\s*:\s*(?P<verse>\d{1,3})(?:" + _DASH + r"(?:(?P<to_chapter>\d{1,3})\s*:\s*\d{1,3}|(?P<verse_end>\d{1,3})(?!\s*:)))?"
     r"|" + _DASH + r"(?P<chapter_end>\d{1,3})(?!\s*:))?"
     r"(?![\d:])",
     re.IGNORECASE,
 )
 
+REFERENCE = _REFERENCE  # for keyword.spell_counts
 
 _ENDS_LIKE_A_SENTENCE = re.compile(r"[.?!…:;][\"'”’)\]]*$")
 
@@ -109,7 +117,10 @@ def find_references(text: str) -> list[Reference]:
         if book is None:
             continue
         chapter = int(match["chapter"])
-        if match["verse"]:
+        if match["to_chapter"] and int(match["to_chapter"]) > chapter:
+            # "Ether 2:19–3:6": across chapters, counted as the chapters.
+            found.append(Reference(book, (chapter, int(match["to_chapter"]))))
+        elif match["verse"]:
             verse = int(match["verse"])
             verses = (verse, max(verse, int(match["verse_end"] or verse)))
             found.append(Reference(book, (chapter, chapter), verses))
@@ -131,6 +142,25 @@ def _about(document: Document) -> tuple[list[Reference], list[Reference], list[R
             find_references(scriptures), find_references(header))
 
 
+def _span(reference: Reference) -> int:
+    chapters = reference.chapters[1] - reference.chapters[0]
+    verses = reference.verses[1] - reference.verses[0] if reference.verses else 199
+    return chapters * 200 + verses
+
+
+def reference_fit(document: Document, wanted: Iterable[Reference]) -> int:
+    """How far the passage's closest matching reference is in size from the one
+    asked about (0 is the same size). For Ether 3:1–6, "Ether 3:1–5. Behold..."
+    fits better than "Chapter 50: Ether 1–5 — Suggested Assignments"; for
+    Alma 32, "Alma 32. Having Faith in the Word of God" better than "Alma 32:21"."""
+    wanted = list(wanted)
+    for refs in _about(document):  # the line that gave reference_score: title, Scriptures line, header
+        fits = [abs(_span(ref) - _span(w)) for ref in refs for w in wanted if ref.overlaps(w)]
+        if fits:
+            return min(fits)
+    return 10**6
+
+
 def reference_score(document: Document, wanted: Iterable[Reference]) -> int:
     """3 if the passage's title names a wanted reference, 2 its Scriptures line, 1 its header, else 0."""
     wanted = list(wanted)
@@ -142,13 +172,31 @@ def reference_score(document: Document, wanted: Iterable[Reference]) -> int:
     return 0
 
 
-def rank_by_reference(query: str, documents: list[Document]) -> list[Document]:
-    """The documents, those about a reference the query names first (stable)."""
+def named_references(query: str) -> list[str]:
+    """The references, as written in data/query_phrases.yaml, of the names
+    there the query uses: "What is Moroni's promise?" -> ["Moroni 10:3–5"]."""
+    text = f" {normalise(query)} "
+    return [reference for name, reference in phrase_config()["references"].items() if f" {name} " in text]
+
+
+def query_references(query: str) -> list[Reference]:
+    """The references the query names, and those of the names in
+    data/query_phrases.yaml it uses ("Moroni's promise" -> Moroni 10:3–5)."""
     wanted = find_references(query)
-    if not wanted:
+    for reference in named_references(query):
+        wanted += [r for r in find_references(reference) if r not in wanted]
+    return wanted
+
+
+def rank_by_reference(query: str, documents: list[Document]) -> list[Document]:
+    """The documents, those about a reference the query names first, then those
+    whose title has a name or phrase it uses (phrases.py); stable otherwise."""
+    wanted = query_references(query)
+    phrases = query_phrases(query)
+    if not wanted and not phrases:
         return documents
-    scores = [reference_score(doc, wanted) for doc in documents]
-    if not any(scores):
+    keys = [(reference_score(doc, wanted), phrase_score(doc, phrases)) for doc in documents]
+    if not any(r or p for r, p in keys):
         return documents
-    order = sorted(range(len(documents)), key=lambda i: -scores[i])
+    order = sorted(range(len(documents)), key=lambda i: (-keys[i][0], -keys[i][1]))
     return [documents[i] for i in order]

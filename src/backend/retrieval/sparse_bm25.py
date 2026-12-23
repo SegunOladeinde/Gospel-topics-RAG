@@ -185,8 +185,8 @@ class SparseBm25:
             score[ids] += idf * (freq * k1_plus_1 / (freq + self.norm[ids]))
         return score
 
-    def search_ids(self, query: str) -> list[int]:
-        """Chunk ids of the top-k passages that match a content word, best first."""
+    def search_ids(self, query: str, k: int | None = None) -> list[int]:
+        """Chunk ids of the top-k (or top k) passages that match a content word, best first."""
         if self.drop_phrases:
             query = remove_phrases(query, self.drop_phrases)
         tokens = query_tokens(query, self.drop_words)
@@ -196,7 +196,7 @@ class SparseBm25:
         matching = np.flatnonzero(scores > 0)
         # Highest score first; ties keep index order, like KeywordSearch.
         ranked = sorted(matching.tolist(), key=lambda i: scores[i], reverse=True)
-        return [int(self.chunk_ids[i]) for i in ranked[: self.k]]
+        return [int(self.chunk_ids[i]) for i in ranked[: k or self.k]]
 
-    async def ainvoke_ids(self, query: str) -> list[int]:
-        return await asyncio.to_thread(self.search_ids, query)
+    async def ainvoke_ids(self, query: str, k: int | None = None) -> list[int]:
+        return await asyncio.to_thread(self.search_ids, query, k)

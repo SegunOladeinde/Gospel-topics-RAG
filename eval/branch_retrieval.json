@@ -1,0 +1,1805 @@
+{
+ "passages": 15131,
+ "avg_prompt_tokens": 1632,
+ "retrieval": {
+  "doctrine-baptism": {
+   "query": "What is baptism?",
+   "sources": [
+    "topical_guide/baptism",
+    "bible_dictionary/baptism",
+    "topics_and_questions/baptism",
+    "topics_and_questions/baptism-study-guide",
+    "bible_dictionary/confirmation",
+    "topical_guide/baptism-immersion"
+   ],
+   "labels": [
+    "Topical Guide: Baptism",
+    "Bible Dictionary: Baptism",
+    "Gospel Topics: Baptism",
+    "Gospel Topics: Baptism (Study Guide)",
+    "Bible Dictionary: Confirmation",
+    "Topical Guide: Baptism, Immersion"
+   ],
+   "strict": [
+    6,
+    0
+   ],
+   "full": [
+    6,
+    0
+   ]
+  },
+  "doctrine-sacrament-purpose": {
+   "query": "What is the purpose of the sacrament?",
+   "sources": [
+    "topics_and_questions/sacrament-study-guide",
+    "topics_and_questions/sacrament",
+    "topics_and_questions/sacrament-meeting"
+   ],
+   "labels": [
+    "Gospel Topics: Sacrament (Study Guide)",
+    "Gospel Topics: Sacrament",
+    "Gospel Topics: Sacrament Meeting"
+   ],
+   "strict": [
+    3,
+    0
+   ],
+   "full": [
+    3,
+    0
+   ]
+  },
+  "doctrine-moroni": {
+   "query": "Who was Moroni?",
+   "sources": [
+    "topics_and_questions/joseph-smiths-character",
+    "topics_and_questions/religion-vs-violence",
+    "topics_and_questions/abraham-book-of",
+    "topics_and_questions/book-of-mormon-and-dna-studies",
+    "topics_and_questions/restoration-of-the-church",
+    "topics_and_questions/scriptures",
+    "topics_and_questions/spiritual-gifts",
+    "institute_bom/chapter-53-moroni-1-6--moroni-1-1-3-moroni"
+   ],
+   "labels": [
+    "Gospel Topics: Joseph Smith’s Character",
+    "Gospel Topics: Religion vs. Violence",
+    "Gospel Topics: Origins of the Book of Abraham",
+    "Gospel Topics: Book of Mormon and DNA Studies",
+    "Gospel Topics: Restoration of the Church",
+    "Gospel Topics: Scriptures",
+    "Gospel Topics: Spiritual Gifts",
+    "Institute Manual (Book of Mormon): Moroni 1:1–3. Moroni"
+   ],
+   "strict": [
+    5,
+    3
+   ],
+   "full": [
+    6,
+    2
+   ]
+  },
+  "doctrine-after-death": {
+   "query": "What happens after we die?",
+   "sources": [
+    "topical_guide/life-after-death",
+    "topics_and_questions/spirit-world-study-guide",
+    "topics_and_questions/postmortality",
+    "topical_guide/die",
+    "topics_and_questions/heaven",
+    "topics_and_questions/grace"
+   ],
+   "labels": [
+    "Topical Guide: Life after Death",
+    "Gospel Topics: Spirit World (Study Guide)",
+    "Gospel Topics: Postmortality",
+    "Topical Guide: Die",
+    "Gospel Topics: Heaven",
+    "Gospel Topics: Grace"
+   ],
+   "strict": [
+    5,
+    1
+   ],
+   "full": [
+    5,
+    1
+   ]
+  },
+  "doctrine-repentance-steps": {
+   "query": "List the steps of repentance",
+   "sources": [
+    "topical_guide/repent",
+    "topics_and_questions/repentance-study-guide",
+    "topics_and_questions/repentance",
+    "bible_dictionary/repentance"
+   ],
+   "labels": [
+    "Topical Guide: Repent, Repentance",
+    "Gospel Topics: Repentance (Study Guide)",
+    "Gospel Topics: Repentance",
+    "Bible Dictionary: Repentance"
+   ],
+   "strict": [
+    4,
+    0
+   ],
+   "full": [
+    4,
+    0
+   ]
+  },
+  "doctrine-temples": {
+   "query": "Why do we build temples?",
+   "sources": [
+    "topics_and_questions/temples",
+    "topics_and_questions/church-financial-administration",
+    "topics_and_questions/temples-study-guide",
+    "topics_and_questions/temples-of-the-church-of-jesus-christ-of-latter-day-saints",
+    "institute_restoration/lesson-20-class-preparation-material-temple-ordinances-and-worship--section-2-why-does-the-lord-command-his-people-to-build-temp"
+   ],
+   "labels": [
+    "Gospel Topics: Temples",
+    "Gospel Topics: Church Financial Administration",
+    "Gospel Topics: Temples (Study Guide)",
+    "Gospel Topics: Temples of The Church of Jesus Christ of Latter-day Saints",
+    "Institute Manual (Restoration): Lesson 20, Section 2: Why does the Lord command His people to build temples?"
+   ],
+   "strict": [
+    4,
+    1
+   ],
+   "full": [
+    5,
+    0
+   ]
+  },
+  "followup-faith": {
+   "query": "How can I increase my faith in Jesus Christ?",
+   "sources": [
+    "topics_and_questions/faith-in-jesus-christ-study-guide",
+    "bible_dictionary/faith",
+    "topics_and_questions/faith-in-jesus-christ"
+   ],
+   "labels": [
+    "Gospel Topics: Faith in Jesus Christ (Study Guide)",
+    "Bible Dictionary: Faith",
+    "Gospel Topics: Faith in Jesus Christ"
+   ],
+   "strict": [
+    3,
+    0
+   ],
+   "full": [
+    3,
+    0
+   ]
+  },
+  "followup-tithing": {
+   "query": "Why is tithing set at ten percent?",
+   "sources": [
+    "topics_and_questions/tithing-study-guide",
+    "topical_guide/tithing",
+    "topics_and_questions/church-financial-administration",
+    "topics_and_questions/tithing",
+    "topical_guide/tenth"
+   ],
+   "labels": [
+    "Gospel Topics: Tithing (Study Guide)",
+    "Topical Guide: Tithing",
+    "Gospel Topics: Church Financial Administration",
+    "Gospel Topics: Tithing",
+    "Topical Guide: Tenth"
+   ],
+   "strict": [
+    5,
+    0
+   ],
+   "full": [
+    5,
+    0
+   ]
+  },
+  "followup-sacrament-scriptures": {
+   "query": "Can you share scriptures about the sacrament?",
+   "sources": [
+    "topics_and_questions/sacrament",
+    "topical_guide/sacrament",
+    "topics_and_questions/sacrament-study-guide",
+    "topics_and_questions/sacrament-meeting",
+    "church_history_topics/sacrament-meetings--the-sacrament",
+    "institute_bom/chapter-53-moroni-1-6--moroni-4-5-the-sacrament"
+   ],
+   "labels": [
+    "Gospel Topics: Sacrament",
+    "Topical Guide: Sacrament",
+    "Gospel Topics: Sacrament (Study Guide)",
+    "Gospel Topics: Sacrament Meeting",
+    "Church History Topics: Sacrament Meetings — The Sacrament",
+    "Institute Manual (Book of Mormon): Moroni 4–5. The Sacrament"
+   ],
+   "strict": [
+    5,
+    1
+   ],
+   "full": [
+    6,
+    0
+   ]
+  },
+  "mixed-thanks-tithing": {
+   "query": "And what about tithing?",
+   "sources": [
+    "topics_and_questions/tithing",
+    "topics_and_questions/church-financial-administration",
+    "topical_guide/tithing",
+    "topics_and_questions/tithing-study-guide",
+    "church_history_topics/tithing",
+    "institute_bom/chapter-45-3-nephi-23-26--3-nephi-24-8-12-tithes-and-offerings"
+   ],
+   "labels": [
+    "Gospel Topics: Tithing",
+    "Gospel Topics: Church Financial Administration",
+    "Topical Guide: Tithing",
+    "Gospel Topics: Tithing (Study Guide)",
+    "Church History Topics: Tithing",
+    "Institute Manual (Book of Mormon): 3 Nephi 24:8–12. Tithes and Offerings"
+   ],
+   "strict": [
+    5,
+    1
+   ],
+   "full": [
+    6,
+    0
+   ]
+  },
+  "mixed-grace-with-history": {
+   "query": "What does the Bible Dictionary say about grace?",
+   "sources": [
+    "topics_and_questions/grace-study-guide",
+    "topical_guide/grace",
+    "bible_dictionary/grace",
+    "topical_guide/salvation-by-grace",
+    "topics_and_questions/grace"
+   ],
+   "labels": [
+    "Gospel Topics: Grace (Study Guide)",
+    "Topical Guide: Grace",
+    "Bible Dictionary: Grace",
+    "Topical Guide: Salvation by Grace",
+    "Gospel Topics: Grace"
+   ],
+   "strict": [
+    5,
+    0
+   ],
+   "full": [
+    5,
+    0
+   ]
+  },
+  "long-priesthood-authority": {
+   "query": "Why do Latter-day Saints believe that baptism must be performed by someone holding proper priesthood authority, and how does that relate to the Restoration, the ministry of John the Baptist, and the covenant we make to take upon ourselves the name of Jesus Christ, always remember Him and keep His commandments so that we may always have His Spirit with us? I would also like to understand how this authority was lost after the Apostles died and why it needed to be restored rather than simply continued by other churches.",
+   "sources": [
+    "topics_and_questions/restoration-of-the-priesthood-study-guide",
+    "topics_and_questions/restoration-of-the-priesthood",
+    "topics_and_questions/baptism-study-guide",
+    "topics_and_questions/restoration-of-the-church-study-guide",
+    "topics_and_questions/priesthood-keys-study-guide",
+    "topics_and_questions/sabbath-day-study-guide",
+    "church_history_topics/restoration-of-the-melchizedek-priesthood",
+    "institute_restoration/lesson-7-class-preparation-material-restoration-of-the-priesthood--section-1-how-did-the-lord-restore-priesthood-authority-to-t"
+   ],
+   "labels": [
+    "Gospel Topics: Restoration of the Priesthood (Study Guide)",
+    "Gospel Topics: Restoration of the Priesthood",
+    "Gospel Topics: Baptism (Study Guide)",
+    "Gospel Topics: Restoration of the Gospel (Study Guide)",
+    "Gospel Topics: Priesthood Keys (Study Guide)",
+    "Gospel Topics: Sabbath Day (Study Guide)",
+    "Church History Topics: Restoration of the Melchizedek Priesthood",
+    "Institute Manual (Restoration): Lesson 7, Section 1: How did the Lord restore priesthood authority to the earth?"
+   ],
+   "strict": [
+    7,
+    1
+   ],
+   "full": [
+    7,
+    1
+   ]
+  },
+  "tithing-hard-times": {
+   "query": "Why should I pay tithing even when money is tight?",
+   "sources": [
+    "topics_and_questions/tithing-study-guide",
+    "topics_and_questions/church-financial-administration",
+    "topical_guide/tight",
+    "topics_and_questions/family-finances",
+    "institute_bom/chapter-45-3-nephi-23-26--3-nephi-24-8-12-tithes-and-offerings"
+   ],
+   "labels": [
+    "Gospel Topics: Tithing (Study Guide)",
+    "Gospel Topics: Church Financial Administration",
+    "Topical Guide: Tight",
+    "Gospel Topics: Family Finances",
+    "Institute Manual (Book of Mormon): 3 Nephi 24:8–12. Tithes and Offerings"
+   ],
+   "strict": [
+    3,
+    2
+   ],
+   "full": [
+    4,
+    1
+   ]
+  },
+  "tithing-use": {
+   "query": "What is tithing money used for?",
+   "sources": [
+    "topics_and_questions/tithing-study-guide",
+    "topics_and_questions/tithing",
+    "topics_and_questions/church-financial-administration",
+    "church_history_topics/tithing"
+   ],
+   "labels": [
+    "Gospel Topics: Tithing (Study Guide)",
+    "Gospel Topics: Tithing",
+    "Gospel Topics: Church Financial Administration",
+    "Church History Topics: Tithing"
+   ],
+   "strict": [
+    4,
+    0
+   ],
+   "full": [
+    4,
+    0
+   ]
+  },
+  "sacrament-prayers": {
+   "query": "What do the sacrament prayers promise?",
+   "sources": [
+    "topics_and_questions/sacrament",
+    "topics_and_questions/sacrament-study-guide",
+    "topics_and_questions/gifts-of-the-spirit-study-guide",
+    "topical_guide/promise",
+    "topics_and_questions/holy-ghost-gift-study-guide",
+    "topics_and_questions/sacrament-meeting",
+    "institute_bom/chapter-44-3-nephi-20-22--3-nephi-20-8-9-the-sacramental-promise-of-being-filled-with"
+   ],
+   "labels": [
+    "Gospel Topics: Sacrament",
+    "Gospel Topics: Sacrament (Study Guide)",
+    "Gospel Topics: Gifts of the Spirit (Study Guide)",
+    "Topical Guide: Promise",
+    "Gospel Topics: Gift of the Holy Ghost (Study Guide)",
+    "Gospel Topics: Sacrament Meeting",
+    "Institute Manual (Book of Mormon): 3 Nephi 20:8–9. The Sacramental Promise of Being Filled with the Spirit"
+   ],
+   "strict": [
+    4,
+    3
+   ],
+   "full": [
+    5,
+    2
+   ]
+  },
+  "sacrament-weekly": {
+   "query": "Why do we take the sacrament every week?",
+   "sources": [
+    "topics_and_questions/sacrament-study-guide",
+    "topics_and_questions/sacrament",
+    "topics_and_questions/sacrament-meeting"
+   ],
+   "labels": [
+    "Gospel Topics: Sacrament (Study Guide)",
+    "Gospel Topics: Sacrament",
+    "Gospel Topics: Sacrament Meeting"
+   ],
+   "strict": [
+    3,
+    0
+   ],
+   "full": [
+    3,
+    0
+   ]
+  },
+  "bom-nephi": {
+   "query": "Who was Nephi in the Book of Mormon?",
+   "sources": [
+    "topical_guide/nephites",
+    "topics_and_questions/book-of-mormon-study-guide",
+    "bible_dictionary/jeremiah",
+    "topics_and_questions/book-of-mormon-and-dna-studies",
+    "topics_and_questions/book-of-mormon-translation",
+    "institute_bom/chapter-12-2-nephi-25-27",
+    "institute_bom/chapter-10-2-nephi-11-16--2-nephi-12-16-isaiah-in-the-book-of-mormon"
+   ],
+   "labels": [
+    "Topical Guide: Nephites",
+    "Gospel Topics: Book of Mormon (Study Guide)",
+    "Bible Dictionary: Jeremiah",
+    "Gospel Topics: Book of Mormon and DNA Studies",
+    "Gospel Topics: Book of Mormon Translation",
+    "Institute Manual (Book of Mormon): Chapter 12: 2 Nephi 25–27 — Introduction",
+    "Institute Manual (Book of Mormon): 2 Nephi 12–16. Isaiah in the Book of Mormon"
+   ],
+   "strict": [
+    4,
+    3
+   ],
+   "full": [
+    6,
+    1
+   ]
+  },
+  "bom-alma": {
+   "query": "Who was Alma the Younger and how did he change?",
+   "sources": [
+    "topics_and_questions/repentance-study-guide",
+    "topical_guide/tyranny",
+    "topical_guide/young",
+    "topical_guide/man-new-spiritually-reborn",
+    "topics_and_questions/conversion-study-guide",
+    "topical_guide/mighty",
+    "topical_guide/change",
+    "institute_bom/chapter-23-alma-1-4--alma-4-9-12-a-great-stumbling-block",
+    "institute_bom/chapter-23-alma-1-4"
+   ],
+   "labels": [
+    "Gospel Topics: Repentance (Study Guide)",
+    "Topical Guide: Tyranny",
+    "Topical Guide: Young, Younger, Youngest",
+    "Topical Guide: Man, New, Spiritually Reborn",
+    "Gospel Topics: Conversion to Jesus Christ (Study Guide)",
+    "Topical Guide: Mighty, Mightier",
+    "Topical Guide: Change",
+    "Institute Manual (Book of Mormon): Alma 4:9–12. “A Great Stumbling-Block”",
+    "Institute Manual (Book of Mormon): Chapter 23: Alma 1–4 — Introduction"
+   ],
+   "strict": [
+    2,
+    7
+   ],
+   "full": [
+    4,
+    5
+   ]
+  },
+  "bom-king-benjamin": {
+   "query": "What did King Benjamin teach about service?",
+   "sources": [
+    "topical_guide/service",
+    "topics_and_questions/service",
+    "topics_and_questions/missionary-work-study-guide",
+    "topics_and_questions/caring-for-those-in-need-study-guide",
+    "institute_bom/chapter-18-mosiah-1-3",
+    "bible_dictionary/benjamin"
+   ],
+   "labels": [
+    "Topical Guide: Service",
+    "Gospel Topics: Service",
+    "Gospel Topics: Inviting All to Receive the Gospel (Study Guide)",
+    "Gospel Topics: Caring for Those in Need (Study Guide)",
+    "Institute Manual (Book of Mormon): Chapter 18: Mosiah 1–3 — Introduction",
+    "Bible Dictionary: Benjamin"
+   ],
+   "strict": [
+    2,
+    4
+   ],
+   "full": [
+    3,
+    3
+   ]
+  },
+  "joseph-smith-who": {
+   "query": "Who was Joseph Smith?",
+   "sources": [
+    "topics_and_questions/joseph-smith",
+    "topics_and_questions/joseph-smith-study-guide",
+    "topics_and_questions/relief-society",
+    "topical_guide/joseph-smith",
+    "topical_guide/smith",
+    "topical_guide/smith-joseph",
+    "church_history_topics/joseph-smith-jr",
+    "church_history_topics/joseph-smith-jr--early-life"
+   ],
+   "labels": [
+    "Gospel Topics: Joseph Smith",
+    "Gospel Topics: Joseph Smith (Study Guide)",
+    "Gospel Topics: Relief Society",
+    "Topical Guide: Joseph Smith",
+    "Topical Guide: Smith",
+    "Topical Guide: Smith, Joseph",
+    "Church History Topics: Joseph Smith Jr.",
+    "Church History Topics: Joseph Smith Jr. — Early Life"
+   ],
+   "strict": [
+    5,
+    3
+   ],
+   "full": [
+    5,
+    3
+   ]
+  },
+  "joseph-smith-first-vision": {
+   "query": "What happened in the First Vision?",
+   "sources": [
+    "topical_guide/first-vision",
+    "topics_and_questions/first-vision-study-guide",
+    "topics_and_questions/first-vision",
+    "topics_and_questions/first-vision-accounts",
+    "institute_restoration/lesson-2-class-preparation-material-the-first-vision--section-2-how-do-the-multiple-accounts-of-joseph-smith-s-fir"
+   ],
+   "labels": [
+    "Topical Guide: First Vision",
+    "Gospel Topics: First Vision (Study Guide)",
+    "Gospel Topics: First Vision",
+    "Gospel Topics: Multiple Accounts of the First Vision",
+    "Institute Manual (Restoration): Lesson 2, Section 2: How do the multiple accounts of Joseph Smith’s First Vision provide greater insight into this sacred event?"
+   ],
+   "strict": [
+    4,
+    1
+   ],
+   "full": [
+    5,
+    0
+   ]
+  },
+  "bom-translation": {
+   "query": "How was the Book of Mormon translated?",
+   "sources": [
+    "topics_and_questions/book-of-mormon-translation",
+    "topics_and_questions/book-of-mormon-study-guide",
+    "topics_and_questions/spaulding-manuscript",
+    "church_history_topics/book-of-mormon-translation"
+   ],
+   "labels": [
+    "Gospel Topics: Book of Mormon Translation",
+    "Gospel Topics: Book of Mormon (Study Guide)",
+    "Gospel Topics: Spaulding Manuscript",
+    "Church History Topics: Book of Mormon Translation"
+   ],
+   "strict": [
+    3,
+    1
+   ],
+   "full": [
+    3,
+    1
+   ]
+  },
+  "temples-endowment": {
+   "query": "What is the temple endowment?",
+   "sources": [
+    "topics_and_questions/endowment",
+    "topics_and_questions/temples-of-the-church-of-jesus-christ-of-latter-day-saints",
+    "topics_and_questions/endowment-and-sealing-study-guide",
+    "topical_guide/endowment",
+    "institute_restoration/lesson-20-class-preparation-material-temple-ordinances-and-worship--section-3-how-can-i-and-those-i-love-be-blessed-by-the-templ"
+   ],
+   "labels": [
+    "Gospel Topics: Endowment",
+    "Gospel Topics: Temples of The Church of Jesus Christ of Latter-day Saints",
+    "Gospel Topics: Endowment and Sealing Ordinances (Study Guide)",
+    "Topical Guide: Endowment, Endow",
+    "Institute Manual (Restoration): Lesson 20, Section 3: How can I and those I love be blessed by the temple endowment?"
+   ],
+   "strict": [
+    4,
+    1
+   ],
+   "full": [
+    5,
+    0
+   ]
+  },
+  "temples-marriage": {
+   "query": "Why is temple marriage important?",
+   "sources": [
+    "topical_guide/temple-marriage",
+    "topics_and_questions/marriage-study-guide",
+    "topics_and_questions/temples",
+    "topics_and_questions/plural-marriage",
+    "topics_and_questions/temples-of-the-church-of-jesus-christ-of-latter-day-saints"
+   ],
+   "labels": [
+    "Topical Guide: Temple Marriage",
+    "Gospel Topics: Marriage (Study Guide)",
+    "Gospel Topics: Temples",
+    "Gospel Topics: Plural Marriage",
+    "Gospel Topics: Temples of The Church of Jesus Christ of Latter-day Saints"
+   ],
+   "strict": [
+    4,
+    1
+   ],
+   "full": [
+    4,
+    1
+   ]
+  },
+  "wow-coffee-tea": {
+   "query": "What does the Word of Wisdom say about coffee and tea?",
+   "sources": [
+    "topics_and_questions/word-of-wisdom",
+    "topics_and_questions/word-of-wisdom-study-guide",
+    "church_history_topics/word-of-wisdom-dc-89--context-for-the-revelation",
+    "church_history_topics/word-of-wisdom-dc-89--word-of-wisdom-observance",
+    "topical_guide/hot-drinks"
+   ],
+   "labels": [
+    "Gospel Topics: Word of Wisdom",
+    "Gospel Topics: Word of Wisdom (Study Guide)",
+    "Church History Topics: Word of Wisdom (D&C 89) — Context for the Revelation",
+    "Church History Topics: Word of Wisdom (D&C 89) — Word of Wisdom Observance",
+    "Topical Guide: Hot Drinks"
+   ],
+   "strict": [
+    4,
+    1
+   ],
+   "full": [
+    4,
+    1
+   ]
+  },
+  "followup-wow-commandment": {
+   "query": "Is the Word of Wisdom a commandment?",
+   "sources": [
+    "topics_and_questions/word-of-wisdom-study-guide",
+    "topics_and_questions/word-of-wisdom",
+    "church_history_topics/word-of-wisdom-dc-89--word-of-wisdom-observance",
+    "institute_restoration/lesson-13-class-preparation-material-the-laws-of-god--section-5-law-of-health"
+   ],
+   "labels": [
+    "Gospel Topics: Word of Wisdom (Study Guide)",
+    "Gospel Topics: Word of Wisdom",
+    "Church History Topics: Word of Wisdom (D&C 89) — Word of Wisdom Observance",
+    "Institute Manual (Restoration): Lesson 13, Section 5: Law of Health"
+   ],
+   "strict": [
+    3,
+    1
+   ],
+   "full": [
+    4,
+    0
+   ]
+  },
+  "followup-joseph-smith-saw": {
+   "query": "What did Joseph Smith see?",
+   "sources": [
+    "topics_and_questions/first-vision-accounts",
+    "topics_and_questions/joseph-smith-study-guide",
+    "topics_and_questions/restoration-of-the-church",
+    "topics_and_questions/relief-society",
+    "topics_and_questions/joseph-smith",
+    "topical_guide/smith-joseph",
+    "topical_guide/seer",
+    "topical_guide/smith",
+    "institute_bom/chapter-7-2-nephi-1-3--2-nephi-3-6-9-a-choice-seer",
+    "church_history_topics/joseph-smiths-first-vision-accounts"
+   ],
+   "labels": [
+    "Gospel Topics: Multiple Accounts of the First Vision",
+    "Gospel Topics: Joseph Smith (Study Guide)",
+    "Gospel Topics: Restoration of the Church",
+    "Gospel Topics: Relief Society",
+    "Gospel Topics: Joseph Smith",
+    "Topical Guide: Smith, Joseph",
+    "Topical Guide: Seer",
+    "Topical Guide: Smith",
+    "Institute Manual (Book of Mormon): 2 Nephi 3:6–9. “A Choice Seer”",
+    "Church History Topics: Joseph Smith’s First Vision Accounts"
+   ],
+   "strict": [
+    5,
+    5
+   ],
+   "full": [
+    5,
+    5
+   ]
+  },
+  "bom-alma32-faith": {
+   "query": "What does Alma 32 teach about faith?",
+   "sources": [
+    "institute_bom/chapter-30-alma-32-35--alma-32-having-faith-in-the-word-of-god",
+    "institute_bom/chapter-30-alma-32-35--alma-32-21-faith-and-hope",
+    "topics_and_questions/faith-in-jesus-christ",
+    "bible_dictionary/faith",
+    "topics_and_questions/faith-in-jesus-christ-study-guide",
+    "topical_guide/faith"
+   ],
+   "labels": [
+    "Institute Manual (Book of Mormon): Alma 32. Having Faith in the Word of God",
+    "Institute Manual (Book of Mormon): Alma 32:21. Faith and Hope",
+    "Gospel Topics: Faith in Jesus Christ",
+    "Bible Dictionary: Faith",
+    "Gospel Topics: Faith in Jesus Christ (Study Guide)",
+    "Topical Guide: Faith"
+   ],
+   "strict": [
+    6,
+    0
+   ],
+   "full": [
+    6,
+    0
+   ]
+  },
+  "bom-nephi-laban": {
+   "query": "Why did Nephi kill Laban?",
+   "sources": [
+    "topics_and_questions/religion-vs-violence",
+    "topical_guide/kill",
+    "topical_guide/tyranny",
+    "bible_dictionary/jeremiah",
+    "institute_bom/chapter-2-1-nephi-1-5--1-nephi-4-10-nephi-commanded-to-kill-laban"
+   ],
+   "labels": [
+    "Gospel Topics: Religion vs. Violence",
+    "Topical Guide: Kill",
+    "Topical Guide: Tyranny",
+    "Bible Dictionary: Jeremiah",
+    "Institute Manual (Book of Mormon): 1 Nephi 4:10. Nephi Commanded to Kill Laban"
+   ],
+   "strict": [
+    1,
+    4
+   ],
+   "full": [
+    1,
+    4
+   ]
+  },
+  "bom-moroni-promise": {
+   "query": "What is Moroni's promise at the end of the Book of Mormon?",
+   "sources": [
+    "institute_bom/chapter-56-moroni-10--moroni-10-4-5-receiving-a-testimony-of-the-book-of-mormon",
+    "institute_bom/chapter-56-moroni-10--moroni-10-4-with-real-intent",
+    "topical_guide/promise",
+    "topics_and_questions/book-of-mormon-study-guide",
+    "topics_and_questions/joseph-smiths-character",
+    "topics_and_questions/book-of-mormon-translation",
+    "topics_and_questions/abraham-book-of"
+   ],
+   "labels": [
+    "Institute Manual (Book of Mormon): Moroni 10:4–5. Receiving a Testimony of the Book of Mormon",
+    "Institute Manual (Book of Mormon): Moroni 10:4. “With Real Intent”",
+    "Topical Guide: Promise",
+    "Gospel Topics: Book of Mormon (Study Guide)",
+    "Gospel Topics: Joseph Smith’s Character",
+    "Gospel Topics: Book of Mormon Translation",
+    "Gospel Topics: Origins of the Book of Abraham"
+   ],
+   "strict": [
+    4,
+    3
+   ],
+   "full": [
+    4,
+    3
+   ]
+  },
+  "bom-brother-of-jared": {
+   "query": "What did the brother of Jared see when the Lord touched the stones?",
+   "sources": [
+    "institute_bom/chapter-50-ether-1-5--ether-3-15-never-have-i-showed-myself-unto-man",
+    "institute_bom/chapter-50-ether-1-5--ether-2-19-3-6-obtaining-light-was-a-growing-experience",
+    "topical_guide/urim-and-thummim",
+    "topical_guide/sight",
+    "topical_guide/stone",
+    "topical_guide/seer-stones",
+    "topical_guide/touch",
+    "topical_guide/seer",
+    "church_history_topics/seer-stones",
+    "topical_guide/brother"
+   ],
+   "labels": [
+    "Institute Manual (Book of Mormon): Ether 3:15. “Never Have I Showed Myself unto Man”",
+    "Institute Manual (Book of Mormon): Ether 2:19–3:6. Obtaining Light Was a Growing Experience",
+    "Topical Guide: Urim and Thummim",
+    "Topical Guide: Sight",
+    "Topical Guide: Stone",
+    "Topical Guide: Seer Stones",
+    "Topical Guide: Touch",
+    "Topical Guide: Seer",
+    "Church History Topics: Seer Stones",
+    "Topical Guide: Brother"
+   ],
+   "strict": [
+    2,
+    8
+   ],
+   "full": [
+    2,
+    8
+   ]
+  },
+  "cht-liberty-jail": {
+   "query": "What happened at Liberty Jail?",
+   "sources": [
+    "church_history_topics/liberty-jail",
+    "bible_dictionary/libertines",
+    "topics_and_questions/prison-ministry",
+    "topical_guide/liberty"
+   ],
+   "labels": [
+    "Church History Topics: Liberty Jail",
+    "Bible Dictionary: Libertines",
+    "Gospel Topics: Prison Ministry",
+    "Topical Guide: Liberty"
+   ],
+   "strict": [
+    1,
+    3
+   ],
+   "full": [
+    1,
+    3
+   ]
+  },
+  "cht-zions-camp": {
+   "query": "What was Zion's Camp?",
+   "sources": [
+    "church_history_topics/zions-camp-camp-of-israel",
+    "bible_dictionary/sabbath-days-journey",
+    "topical_guide/jerusalem-new",
+    "bible_dictionary/zion",
+    "topical_guide/camp",
+    "topics_and_questions/zion"
+   ],
+   "labels": [
+    "Church History Topics: Zion’s Camp (Camp of Israel)",
+    "Bible Dictionary: Sabbath day’s journey",
+    "Topical Guide: Jerusalem, New",
+    "Bible Dictionary: Zion",
+    "Topical Guide: Camp",
+    "Gospel Topics: Zion"
+   ],
+   "strict": [
+    3,
+    3
+   ],
+   "full": [
+    3,
+    3
+   ]
+  },
+  "cht-leave-nauvoo": {
+   "query": "Why did the Saints leave Nauvoo?",
+   "sources": [
+    "topics_and_questions/peace-and-violence-among-19th-century-latter-day-saints",
+    "topics_and_questions/joseph-smiths-character",
+    "topical_guide/leave",
+    "topics_and_questions/religious-freedom",
+    "church_history_topics/nauvoo-commerce-illinois",
+    "church_history_topics/departure-from-nauvoo"
+   ],
+   "labels": [
+    "Gospel Topics: Peace and Violence among 19th-Century Latter-day Saints",
+    "Gospel Topics: Joseph Smith’s Character",
+    "Topical Guide: Leave, Left [ verb ]",
+    "Gospel Topics: Religious Freedom",
+    "Church History Topics: Nauvoo (Commerce), Illinois",
+    "Church History Topics: Departure from Nauvoo"
+   ],
+   "strict": [
+    2,
+    4
+   ],
+   "full": [
+    2,
+    4
+   ]
+  },
+  "cht-kirtland-dedication": {
+   "query": "What was the Kirtland Temple dedication like?",
+   "sources": [
+    "church_history_topics/kirtland-temple",
+    "topics_and_questions/temples-study-guide",
+    "topics_and_questions/temples-of-the-church-of-jesus-christ-of-latter-day-saints",
+    "topics_and_questions/temples",
+    "topics_and_questions/restoration-of-the-church",
+    "topics_and_questions/worship-study-guide",
+    "topics_and_questions/priesthood-keys-study-guide",
+    "church_history_topics/temple-dedications-and-dedicatory-prayers"
+   ],
+   "labels": [
+    "Church History Topics: Kirtland Temple",
+    "Gospel Topics: Temples (Study Guide)",
+    "Gospel Topics: Temples of The Church of Jesus Christ of Latter-day Saints",
+    "Gospel Topics: Temples",
+    "Gospel Topics: Restoration of the Church",
+    "Gospel Topics: Worship God the Father (Study Guide)",
+    "Gospel Topics: Priesthood Keys (Study Guide)",
+    "Church History Topics: Temple Dedications and Dedicatory Prayers"
+   ],
+   "strict": [
+    2,
+    6
+   ],
+   "full": [
+    2,
+    6
+   ]
+  },
+  "cht-emma-smith": {
+   "query": "Who was Emma Smith?",
+   "sources": [
+    "church_history_topics/emma-hale-smith",
+    "church_history_topics/emma-hale-smith--later-years",
+    "topics_and_questions/plural-marriage",
+    "topics_and_questions/book-of-mormon-geography",
+    "topics_and_questions/relief-society",
+    "topical_guide/smith-joseph",
+    "institute_restoration/lesson-18-class-preparation-material-latter-day-saint-women-and-the-relief-society--section-1-how-do-latter-day-saint-women-build-god-s-kingdom",
+    "topical_guide/smith"
+   ],
+   "labels": [
+    "Church History Topics: Emma Hale Smith",
+    "Church History Topics: Emma Hale Smith — Later Years",
+    "Gospel Topics: Plural Marriage",
+    "Gospel Topics: Book of Mormon Geography",
+    "Gospel Topics: Relief Society",
+    "Topical Guide: Smith, Joseph",
+    "Institute Manual (Restoration): Lesson 18, Section 1: How do Latter-day Saint women build God’s kingdom?",
+    "Topical Guide: Smith"
+   ],
+   "strict": [
+    4,
+    4
+   ],
+   "full": [
+    4,
+    4
+   ]
+  },
+  "cht-word-of-wisdom-history": {
+   "query": "What is the Word of Wisdom's history?",
+   "sources": [
+    "topics_and_questions/word-of-wisdom-study-guide",
+    "topics_and_questions/word-of-wisdom",
+    "church_history_topics/word-of-wisdom-dc-89--word-of-wisdom-observance",
+    "topics_and_questions/peace-and-violence-among-19th-century-latter-day-saints",
+    "topics_and_questions/translation-and-historicity-of-the-book-of-abraham",
+    "topics_and_questions/family-history-study-guide",
+    "topics_and_questions/first-vision-accounts"
+   ],
+   "labels": [
+    "Gospel Topics: Word of Wisdom (Study Guide)",
+    "Gospel Topics: Word of Wisdom",
+    "Church History Topics: Word of Wisdom (D&C 89) — Word of Wisdom Observance",
+    "Gospel Topics: Peace and Violence among 19th-Century Latter-day Saints",
+    "Gospel Topics: Translation and Historicity of the Book of Abraham",
+    "Gospel Topics: Participating in Temple and Family History Work (Study Guide)",
+    "Gospel Topics: Multiple Accounts of the First Vision"
+   ],
+   "strict": [
+    3,
+    4
+   ],
+   "full": [
+    3,
+    4
+   ]
+  },
+  "restoration-first-vision-accounts": {
+   "query": "Why are there several accounts of the First Vision?",
+   "sources": [
+    "topics_and_questions/first-vision-accounts",
+    "topics_and_questions/first-vision-study-guide",
+    "institute_restoration/lesson-2-class-preparation-material-the-first-vision--section-2-how-do-the-multiple-accounts-of-joseph-smith-s-fir"
+   ],
+   "labels": [
+    "Gospel Topics: Multiple Accounts of the First Vision",
+    "Gospel Topics: First Vision (Study Guide)",
+    "Institute Manual (Restoration): Lesson 2, Section 2: How do the multiple accounts of Joseph Smith’s First Vision provide greater insight into this sacred event?"
+   ],
+   "strict": [
+    3,
+    0
+   ],
+   "full": [
+    3,
+    0
+   ]
+  },
+  "followup-liberty-jail-lessons": {
+   "query": "What did the Lord teach Joseph Smith while he was at Liberty Jail?",
+   "sources": [
+    "church_history_topics/liberty-jail",
+    "topics_and_questions/joseph-smith-study-guide",
+    "topics_and_questions/joseph-smith",
+    "topics_and_questions/mormonism",
+    "topics_and_questions/joseph-smiths-character",
+    "topics_and_questions/relief-society"
+   ],
+   "labels": [
+    "Church History Topics: Liberty Jail",
+    "Gospel Topics: Joseph Smith (Study Guide)",
+    "Gospel Topics: Joseph Smith",
+    "Gospel Topics: Mormonism",
+    "Gospel Topics: Joseph Smith’s Character",
+    "Gospel Topics: Relief Society"
+   ],
+   "strict": [
+    1,
+    5
+   ],
+   "full": [
+    1,
+    5
+   ]
+  },
+  "followup-alma32-seed": {
+   "query": "How does the seed comparison in Alma 32 work?",
+   "sources": [
+    "institute_bom/chapter-30-alma-32-35--alma-32-having-faith-in-the-word-of-god",
+    "institute_bom/chapter-30-alma-32-35--alma-32-37-38-42-43-being-a-disciple-of-christ",
+    "topics_and_questions/prophets-questions",
+    "topical_guide/plant",
+    "topical_guide/seed"
+   ],
+   "labels": [
+    "Institute Manual (Book of Mormon): Alma 32. Having Faith in the Word of God",
+    "Institute Manual (Book of Mormon): Alma 32:37–38, 42–43. Being a Disciple of Christ",
+    "Gospel Topics: The Role of Prophets",
+    "Topical Guide: Plant",
+    "Topical Guide: Seed"
+   ],
+   "strict": [
+    2,
+    3
+   ],
+   "full": [
+    2,
+    3
+   ]
+  },
+  "mixed-thanks-zions-camp": {
+   "query": "What was Zion's Camp and why did it matter?",
+   "sources": [
+    "church_history_topics/zions-camp-camp-of-israel",
+    "topical_guide/jerusalem-new",
+    "topics_and_questions/zion",
+    "topical_guide/camp",
+    "bible_dictionary/zion"
+   ],
+   "labels": [
+    "Church History Topics: Zion’s Camp (Camp of Israel)",
+    "Topical Guide: Jerusalem, New",
+    "Gospel Topics: Zion",
+    "Topical Guide: Camp",
+    "Bible Dictionary: Zion"
+   ],
+   "strict": [
+    3,
+    2
+   ],
+   "full": [
+    3,
+    2
+   ]
+  },
+  "mixed-hello-emma-hymns": {
+   "query": "What did Emma Smith do for the Church's hymns?",
+   "sources": [
+    "church_history_topics/emma-hale-smith--church-service",
+    "topics_and_questions/plural-marriage",
+    "topics_and_questions/relief-society",
+    "topics_and_questions/mormonism",
+    "topics_and_questions/womens-service-and-leadership-in-the-church",
+    "topical_guide/hymn",
+    "church_history_topics/hymns",
+    "topical_guide/smith"
+   ],
+   "labels": [
+    "Church History Topics: Emma Hale Smith — Church Service",
+    "Gospel Topics: Plural Marriage",
+    "Gospel Topics: Relief Society",
+    "Gospel Topics: Mormonism",
+    "Gospel Topics: Women’s Service and Leadership in the Church",
+    "Topical Guide: Hymn",
+    "Church History Topics: Hymns",
+    "Topical Guide: Smith"
+   ],
+   "strict": [
+    2,
+    6
+   ],
+   "full": [
+    2,
+    6
+   ]
+  },
+  "stones-sixteen": {
+   "query": "What were the 16 stones?",
+   "sources": [
+    "institute_bom/chapter-50-ether-1-5--ether-2-19-3-6-obtaining-light-was-a-growing-experience",
+    "institute_bom/chapter-50-ether-1-5--suggested-assignments",
+    "topical_guide/stone",
+    "topical_guide/seer-stones",
+    "topical_guide/rock"
+   ],
+   "labels": [
+    "Institute Manual (Book of Mormon): Ether 2:19–3:6. Obtaining Light Was a Growing Experience",
+    "Institute Manual (Book of Mormon): Chapter 50: Ether 1–5 — Suggested Assignments",
+    "Topical Guide: Stone",
+    "Topical Guide: Seer Stones",
+    "Topical Guide: Rock"
+   ],
+   "strict": [
+    4,
+    1
+   ],
+   "full": [
+    4,
+    1
+   ]
+  },
+  "stones-urim-and-thummim": {
+   "query": "What are the Urim and Thummim?",
+   "sources": [
+    "bible_dictionary/urim-and-thummim",
+    "topical_guide/urim-and-thummim",
+    "topics_and_questions/urim-and-thummim",
+    "topical_guide/seer-stones",
+    "institute_bom/chapter-19-mosiah-4-8--mosiah-8-13-interpreters",
+    "topical_guide/thummim",
+    "bible_dictionary/thummim"
+   ],
+   "labels": [
+    "Bible Dictionary: Urim and Thummim",
+    "Topical Guide: Urim and Thummim",
+    "Gospel Topics: Urim and Thummim",
+    "Topical Guide: Seer Stones",
+    "Institute Manual (Book of Mormon): Mosiah 8:13. Interpreters",
+    "Topical Guide: Thummim",
+    "Bible Dictionary: Thummim"
+   ],
+   "strict": [
+    5,
+    2
+   ],
+   "full": [
+    5,
+    2
+   ]
+  },
+  "stones-seer-stone-vs-urim": {
+   "query": "What is the difference between the seer stone and the Urim and Thummim?",
+   "sources": [
+    "topical_guide/urim-and-thummim",
+    "bible_dictionary/urim-and-thummim",
+    "topical_guide/seer-stones",
+    "topics_and_questions/book-of-mormon-translation",
+    "church_history_topics/seer-stones",
+    "topical_guide/thummim"
+   ],
+   "labels": [
+    "Topical Guide: Urim and Thummim",
+    "Bible Dictionary: Urim and Thummim",
+    "Topical Guide: Seer Stones",
+    "Gospel Topics: Book of Mormon Translation",
+    "Church History Topics: Seer Stones",
+    "Topical Guide: Thummim"
+   ],
+   "strict": [
+    4,
+    2
+   ],
+   "full": [
+    4,
+    2
+   ]
+  }
+ },
+ "comparison": {
+  "doctrine-baptism": {
+   "existing": true,
+   "before": [
+    6,
+    0
+   ],
+   "after": [
+    6,
+    0
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "doctrine-sacrament-purpose": {
+   "existing": true,
+   "before": [
+    3,
+    0
+   ],
+   "after": [
+    3,
+    0
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "doctrine-moroni": {
+   "existing": true,
+   "before": [
+    6,
+    2
+   ],
+   "after": [
+    6,
+    2
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "doctrine-after-death": {
+   "existing": true,
+   "before": [
+    5,
+    1
+   ],
+   "after": [
+    5,
+    1
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "doctrine-repentance-steps": {
+   "existing": true,
+   "before": [
+    4,
+    0
+   ],
+   "after": [
+    4,
+    0
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "doctrine-temples": {
+   "existing": true,
+   "before": [
+    5,
+    0
+   ],
+   "after": [
+    5,
+    0
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "followup-faith": {
+   "existing": true,
+   "before": [
+    3,
+    0
+   ],
+   "after": [
+    3,
+    0
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "followup-tithing": {
+   "existing": true,
+   "before": [
+    5,
+    0
+   ],
+   "after": [
+    5,
+    0
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "followup-sacrament-scriptures": {
+   "existing": true,
+   "before": [
+    6,
+    0
+   ],
+   "after": [
+    6,
+    0
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "mixed-thanks-tithing": {
+   "existing": true,
+   "before": [
+    6,
+    0
+   ],
+   "after": [
+    6,
+    0
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "mixed-grace-with-history": {
+   "existing": true,
+   "before": [
+    5,
+    0
+   ],
+   "after": [
+    5,
+    0
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "long-priesthood-authority": {
+   "existing": true,
+   "before": [
+    7,
+    1
+   ],
+   "after": [
+    7,
+    1
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "tithing-hard-times": {
+   "existing": true,
+   "before": [
+    4,
+    1
+   ],
+   "after": [
+    4,
+    1
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "tithing-use": {
+   "existing": true,
+   "before": [
+    4,
+    0
+   ],
+   "after": [
+    4,
+    0
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "sacrament-prayers": {
+   "existing": true,
+   "before": [
+    5,
+    2
+   ],
+   "after": [
+    5,
+    2
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "sacrament-weekly": {
+   "existing": true,
+   "before": [
+    3,
+    0
+   ],
+   "after": [
+    3,
+    0
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "bom-nephi": {
+   "existing": true,
+   "before": [
+    6,
+    1
+   ],
+   "after": [
+    6,
+    1
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "bom-alma": {
+   "existing": true,
+   "before": [
+    4,
+    5
+   ],
+   "after": [
+    4,
+    5
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "bom-king-benjamin": {
+   "existing": true,
+   "before": [
+    3,
+    3
+   ],
+   "after": [
+    3,
+    3
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "joseph-smith-who": {
+   "existing": true,
+   "before": [
+    5,
+    3
+   ],
+   "after": [
+    5,
+    3
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "joseph-smith-first-vision": {
+   "existing": true,
+   "before": [
+    5,
+    0
+   ],
+   "after": [
+    5,
+    0
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "bom-translation": {
+   "existing": true,
+   "before": [
+    3,
+    1
+   ],
+   "after": [
+    3,
+    1
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "temples-endowment": {
+   "existing": true,
+   "before": [
+    5,
+    0
+   ],
+   "after": [
+    5,
+    0
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "temples-marriage": {
+   "existing": true,
+   "before": [
+    4,
+    1
+   ],
+   "after": [
+    4,
+    1
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "wow-coffee-tea": {
+   "existing": true,
+   "before": [
+    4,
+    1
+   ],
+   "after": [
+    4,
+    1
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "followup-wow-commandment": {
+   "existing": true,
+   "before": [
+    4,
+    0
+   ],
+   "after": [
+    4,
+    0
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "followup-joseph-smith-saw": {
+   "existing": true,
+   "before": [
+    5,
+    5
+   ],
+   "after": [
+    5,
+    5
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "bom-alma32-faith": {
+   "existing": false,
+   "before": [
+    6,
+    0
+   ],
+   "after": [
+    6,
+    0
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "bom-nephi-laban": {
+   "existing": false,
+   "before": [
+    1,
+    4
+   ],
+   "after": [
+    1,
+    4
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "bom-moroni-promise": {
+   "existing": false,
+   "before": [
+    2,
+    5
+   ],
+   "after": [
+    4,
+    3
+   ],
+   "verdict": "better",
+   "older_sources_kept": false
+  },
+  "bom-brother-of-jared": {
+   "existing": false,
+   "before": [
+    2,
+    8
+   ],
+   "after": [
+    2,
+    8
+   ],
+   "verdict": "same",
+   "older_sources_kept": false
+  },
+  "cht-liberty-jail": {
+   "existing": false,
+   "before": [
+    1,
+    3
+   ],
+   "after": [
+    1,
+    3
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "cht-zions-camp": {
+   "existing": false,
+   "before": [
+    3,
+    3
+   ],
+   "after": [
+    3,
+    3
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "cht-leave-nauvoo": {
+   "existing": false,
+   "before": [
+    2,
+    4
+   ],
+   "after": [
+    2,
+    4
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "cht-kirtland-dedication": {
+   "existing": false,
+   "before": [
+    2,
+    6
+   ],
+   "after": [
+    2,
+    6
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "cht-emma-smith": {
+   "existing": false,
+   "before": [
+    4,
+    4
+   ],
+   "after": [
+    4,
+    4
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "cht-word-of-wisdom-history": {
+   "existing": false,
+   "before": [
+    3,
+    4
+   ],
+   "after": [
+    3,
+    4
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "restoration-first-vision-accounts": {
+   "existing": false,
+   "before": [
+    3,
+    0
+   ],
+   "after": [
+    3,
+    0
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "followup-liberty-jail-lessons": {
+   "existing": false,
+   "before": [
+    1,
+    5
+   ],
+   "after": [
+    1,
+    5
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "followup-alma32-seed": {
+   "existing": false,
+   "before": [
+    2,
+    3
+   ],
+   "after": [
+    2,
+    3
+   ],
+   "verdict": "same",
+   "older_sources_kept": false
+  },
+  "mixed-thanks-zions-camp": {
+   "existing": false,
+   "before": [
+    3,
+    2
+   ],
+   "after": [
+    3,
+    2
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "mixed-hello-emma-hymns": {
+   "existing": false,
+   "before": [
+    2,
+    6
+   ],
+   "after": [
+    2,
+    6
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "stones-sixteen": {
+   "existing": true,
+   "before": [
+    1,
+    2
+   ],
+   "after": [
+    4,
+    1
+   ],
+   "verdict": "better",
+   "older_sources_kept": false
+  },
+  "stones-urim-and-thummim": {
+   "existing": true,
+   "before": [
+    5,
+    2
+   ],
+   "after": [
+    5,
+    2
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  },
+  "stones-seer-stone-vs-urim": {
+   "existing": true,
+   "before": [
+    4,
+    2
+   ],
+   "after": [
+    4,
+    2
+   ],
+   "verdict": "same",
+   "older_sources_kept": true
+  }
+ },
+ "summary": {
+  "existing_worse": [],
+  "older_sources_kept": "29/30",
+  "new_relevant": 39,
+  "new_off_topic": 55,
+  "new_better": 1,
+  "new_worse": []
+ },
+ "eval_usd": 0.0
+}
