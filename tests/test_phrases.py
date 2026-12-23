@@ -92,3 +92,10 @@ def test_counts_are_also_searched_as_words():
 def test_the_16_stones_stand_for_ether_3():
     assert query_references("What were the 16 stones?") == [Reference("Ether", (3, 3), (1, 6))]
     assert query_references("Tell me about the sixteen stones") == [Reference("Ether", (3, 3), (1, 6))]
+
+
+def test_what_the_brother_of_jared_saw_stands_for_ether_3_6_to_16():
+    seen = [Reference("Ether", (3, 3), (6, 16))]
+    assert query_references("What did the brother of Jared see when the Lord touched the stones?") == seen
+    assert query_references("What did the brother of Jared see?") == seen
+    assert query_references("Who was the brother of Jared?") == []

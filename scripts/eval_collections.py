@@ -54,6 +54,7 @@ from dotenv import load_dotenv
 
 load_dotenv(PROJECT_ROOT / ".env")
 
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_openai import ChatOpenAI
 
 import src.backend.main as backend
@@ -285,9 +286,47 @@ HARD_QUESTIONS = (
 DEFAULT_MAX_USD = 0.30
 
 
+class BudgetExceeded(RuntimeError):
+    pass
+
+
+class BudgetGuard(BaseCallbackHandler):
+    """Refuses a model call BEFORE it is made when its most it could cost
+    (the prompt, plus max_output_tokens of answer), with what calls still
+    running may cost, would take the run past --max-usd. So the cap is never
+    crossed, by answers or by the judges."""
+
+    raise_error = True  # LangChain then lets the refusal stop the call
+
+    def __init__(self, model: str, max_output_tokens: int = 1000):
+        self.model, self.max_output_tokens = model, max_output_tokens
+        self.held: dict = {}
+
+    def on_chat_model_start(self, serialized, messages, *, run_id, **kwargs):
+        text = sum(len(str(m.content)) for batch in messages for m in batch)
+        most = costs.estimate_usd(self.model, text // 3 + 50, self.max_output_tokens)
+        if costs.spent() + sum(HELD.values()) + most > BUDGET["max_usd"]:
+            BUDGET["refused"] += 1
+            raise BudgetExceeded(f"not calling {self.model}: ${costs.spent():.4f} spent, "
+                                 f"${sum(HELD.values()):.4f} running, this call up to ${most:.4f}, "
+                                 f"cap ${BUDGET['max_usd']:.2f}")
+        HELD[run_id] = most
+
+    def on_llm_end(self, response, *, run_id, **kwargs):
+        HELD.pop(run_id, None)
+
+    def on_llm_error(self, error, *, run_id, **kwargs):
+        HELD.pop(run_id, None)
+
+
+BUDGET = {"max_usd": DEFAULT_MAX_USD, "refused": 0}
+HELD: dict = {}
+
+
 def judged_model(name: str) -> ChatOpenAI:
-    """A model whose calls are logged to the AI budget as eval spend (costs.py)."""
-    return ChatOpenAI(model=name, temperature=0, callbacks=[costs.CostCallback(name)])
+    """A model whose calls are logged to the AI budget as eval spend (costs.py),
+    and refused before the run would cross --max-usd (BudgetGuard)."""
+    return ChatOpenAI(model=name, temperature=0, callbacks=[BudgetGuard(name), costs.CostCallback(name)])
 
 
 # The app's claim-check timeout is for gpt-4o-mini inline; the larger judge,
@@ -547,6 +586,7 @@ async def main() -> None:
     else:
         print("ai_cost_logs doesn't exist yet: eval spend is kept in the output file only")
     costs.set_spending("eval")
+    BUDGET["max_usd"] = args.max_usd
     for path in args.judged:
         print(f"reusing {load_judged(path)} judgments from {path}")
 
@@ -586,7 +626,8 @@ async def main() -> None:
     if args.answers:
         # As the app answers and checks claims, with every call logged as eval spend.
         chat = ChatOpenAI(model=CHAT_MODEL, temperature=0, max_tokens=getattr(backend, "ANSWER_MAX_TOKENS", None),
-                          callbacks=[costs.CostCallback(CHAT_MODEL)])
+                          callbacks=[BudgetGuard(CHAT_MODEL, getattr(backend, "ANSWER_MAX_TOKENS", 1000)),
+                                     costs.CostCallback(CHAT_MODEL)])
         claim_model = judged_model(backend.claim_check_model()) if hasattr(backend, "claim_check_model") else None
         escalation = getattr(backend, "claim_escalation_model", lambda: None)()
         escalation_model = judged_model(escalation) if escalation else None
@@ -643,7 +684,8 @@ async def main() -> None:
 
     costs.flush()
     result["eval_usd"] = round(costs.spent(), 4)
-    print(f"eval spend: ${costs.spent():.4f} (logged to ai_cost_logs as purpose=eval)")
+    print(f"eval spend: ${costs.spent():.4f} (logged to ai_cost_logs as purpose=eval); "
+          f"calls refused by the budget guard: {BUDGET['refused']}")
     args.output.parent.mkdir(exist_ok=True)
     args.output.write_text(json.dumps(result, indent=1, ensure_ascii=False), encoding="utf-8")
     print(f"wrote {args.output}")
