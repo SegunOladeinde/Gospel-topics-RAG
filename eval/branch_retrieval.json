@@ -1,6 +1,6 @@
 {
  "passages": 15131,
- "avg_prompt_tokens": 1631,
+ "avg_prompt_tokens": 1632,
  "retrieval": {
   "doctrine-baptism": {
    "query": "What is baptism?",
@@ -795,27 +795,27 @@
   "bom-brother-of-jared": {
    "query": "What did the brother of Jared see when the Lord touched the stones?",
    "sources": [
+    "institute_bom/chapter-50-ether-1-5--ether-3-15-never-have-i-showed-myself-unto-man",
+    "institute_bom/chapter-50-ether-1-5--ether-2-19-3-6-obtaining-light-was-a-growing-experience",
     "topical_guide/urim-and-thummim",
     "topical_guide/sight",
     "topical_guide/stone",
     "topical_guide/seer-stones",
     "topical_guide/touch",
     "topical_guide/seer",
-    "institute_bom/chapter-50-ether-1-5--ether-3-23-24-28-two-stones-of-king-mosiah",
     "church_history_topics/seer-stones",
-    "institute_bom/chapter-50-ether-1-5--ether-2-19-3-6-obtaining-light-was-a-growing-experience",
     "topical_guide/brother"
    ],
    "labels": [
+    "Institute Manual (Book of Mormon): Ether 3:15. “Never Have I Showed Myself unto Man”",
+    "Institute Manual (Book of Mormon): Ether 2:19–3:6. Obtaining Light Was a Growing Experience",
     "Topical Guide: Urim and Thummim",
     "Topical Guide: Sight",
     "Topical Guide: Stone",
     "Topical Guide: Seer Stones",
     "Topical Guide: Touch",
     "Topical Guide: Seer",
-    "Institute Manual (Book of Mormon): Ether 3:23–24, 28. Two Stones of King Mosiah",
     "Church History Topics: Seer Stones",
-    "Institute Manual (Book of Mormon): Ether 2:19–3:6. Obtaining Light Was a Growing Experience",
     "Topical Guide: Brother"
    ],
    "strict": [
@@ -1608,7 +1608,7 @@
     8
    ],
    "verdict": "same",
-   "older_sources_kept": true
+   "older_sources_kept": false
   },
   "cht-liberty-jail": {
    "existing": false,
