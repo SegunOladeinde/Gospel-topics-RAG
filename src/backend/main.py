@@ -202,15 +202,22 @@ def claim_check_model() -> str:
     return os.getenv("CLAIM_CHECK_MODEL", "").strip() or DEFAULT_CLAIM_CHECK_MODEL
 
 
-# Answers that mention both of two easily confused things (data/confusable_pairs.yaml)
-# can have their claims checked by a larger model instead: CLAIM_ESCALATION_MODEL
-# names it (e.g. "gpt-4o"). Off by default, so production only ever uses
-# gpt-4o-mini: those answers' check is told which pair to watch instead.
-DEFAULT_CLAIM_ESCALATION_MODEL = "off"
+# Answers that mention both sides of a pair of easily confused things
+# (data/confusable_pairs.yaml: the 16 stones and the interpreters, the seer
+# stone and the Urim and Thummim, the Father and the Son, the Nephis, the
+# Moronis) have their claims checked by a larger model, which is better at
+# catching a link between the two that no single passage makes. Every other
+# answer is checked by CLAIM_CHECK_MODEL (gpt-4o-mini).
+#   CLAIM_ESCALATION_ENABLED  true (default) or false
+#   CLAIM_ESCALATION_MODEL    the larger model (default gpt-4o)
+# Each answer's log says which model checked it; its cost counts in the budget.
+DEFAULT_CLAIM_ESCALATION_MODEL = "gpt-4o"
 ESCALATED_CHECK_TIMEOUT_SECONDS = 20.0
 
 
 def claim_escalation_model() -> str | None:
+    if os.getenv("CLAIM_ESCALATION_ENABLED", "true").strip().lower() in ("false", "0", "no", "off"):
+        return None
     name = os.getenv("CLAIM_ESCALATION_MODEL", "").strip() or DEFAULT_CLAIM_ESCALATION_MODEL
     return None if name.lower() == "off" else name
 
@@ -647,8 +654,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.escalation_model = ChatOpenAI(
         model=escalation, temperature=0, callbacks=[CostCallback(escalation)],
     ) if escalation else None
-    logger.info("Claims are checked with %s (%s when an answer mentions two easily confused things).",
-                claim_check_model(), escalation or claim_check_model())
+    logger.info("Claims are checked with %s; escalation to a larger model for answers that mention "
+                "two easily confused things: %s.", claim_check_model(), escalation or "off")
     logger.info("Startup complete: retrieval is ready for queries.")
 
     yield  # <-- the app runs here, handling requests, until it shuts down
@@ -1515,10 +1522,11 @@ async def finalize_answer(raw: str, prepared: PreparedAnswer, claim_model, escal
                                        for r in removals]
     pairs = confusable_pairs_in(text)
     escalate = bool(pairs) and escalation_model is not None
-    if pairs:
-        logger.info("Claims checked %s: the answer mentions %s.",
-                    "with the larger model" if escalate else "watching the link", "; ".join(pairs))
-    claims = await check_claims(text, labelled, escalation_model if escalate else claim_model,
+    checker = escalation_model if escalate else claim_model
+    logger.info("Claim check: %s%s.", getattr(checker, "model_name", None) or "model",
+                f" (escalated: the answer mentions {'; '.join(pairs)})" if escalate
+                else f" (watching: {'; '.join(pairs)})" if pairs else "")
+    claims = await check_claims(text, labelled, checker,
                                 suggestion=links[0].label if links else None,
                                 timeout=ESCALATED_CHECK_TIMEOUT_SECONDS if escalate else None,
                                 watch=pairs)

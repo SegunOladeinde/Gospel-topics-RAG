@@ -1,5 +1,6 @@
 # Things answers tend to mix up. An answer that mentions both sides of a pair
-# has its claims checked by the larger model (CLAIM_ESCALATION_MODEL), which
+# has its claims checked by the larger model (CLAIM_ESCALATION_MODEL, default
+# gpt-4o; CLAIM_ESCALATION_ENABLED=false turns it off), which
 # is better at catching a link between the two that no single passage makes.
 # Phrases are matched case-insensitively as whole words; add a pair by adding
 # an entry.
