@@ -1,272 +1,151 @@
-# LDS Gospel RAG System
+# Gospel Study Companion
 
-## Project Overview
-The LDS Gospel RAG (Retrieval-Augmented Generation) System is an intelligent, context-aware conversational AI that answers doctrinal questions by retrieving and synthesizing knowledge directly from approved LDS Gospel source texts (like the standard works, General Conference, and Gospel Topics essays). Designed to strictly ground its responses in primary source material, the system acts as a knowledgeable, faithful study companion that cites its sources and mitigates LLM hallucinations.
+Ask a gospel question and get a short answer drawn only from Church study sources, with a footnote on every statement pointing to the passage it came from.
 
-## Architecture
-The platform is built on a high-performance **dual-stack architecture**:
-- **Frontend**: A modern, responsive **Next.js** web application utilizing modular React components and Tailwind CSS. The interface features a premium "Smoked Glass" (glassmorphism) UI aesthetic built over dynamic mesh and radial backgrounds.
-- **Backend**: A robust, async-first **Python FastAPI** service. It utilizes LangChain for LLM orchestration, providing a type-safe, enterprise-grade generative engine.
+**Live:** [gospel-topics-rag.vercel.app](https://gospel-topics-rag.vercel.app)
 
-## Key Features
--  **AI Intent Router**: Dynamically classifies incoming user queries (`CHITCHAT`, `RAG_FOLLOWUP`, or `RAG_NEW_TOPIC`) via a 3-way branching classifier. This enables intelligent history-rewriting and avoids unnecessary database retrievals. 
--  **FAISS/BM25 Ensemble Retriever**: Combines semantic meaning (FAISS embeddings) with exact keyword matching (BM25) to provide highly accurate, dual-pronged context retrieval against the vast text corpus.
--  **Dual-Theme Glassmorphism UI**: Seamless Light and Dark mode integration utilizing `next-themes`, ensuring frosted glass interfaces and floating elements remain visually stunning across all device preferences.
+<table>
+  <tr>
+    <td width="56%"><img src="docs/screenshots/answer-desktop.jpg" alt="An answer on desktop, with footnotes a, b and c linking to Institute Manual and Topical Guide sections"></td>
+    <td width="22%"><img src="docs/screenshots/answer-phone.jpg" alt="The same answer on a phone"></td>
+    <td width="22%"><img src="docs/screenshots/passage-search-phone.jpg" alt="Passage search on a phone: the matching Institute Manual section with a link to Gospel Library"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Answer with footnotes (desktop)</sub></td>
+    <td align="center"><sub>Answer (phone)</sub></td>
+    <td align="center"><sub>Free passage search</sub></td>
+  </tr>
+</table>
 
-## Security Measures
-The backend has been deeply refactored and audited to guarantee production-grade security:
-- **HMAC API Key Validation**: Uses constant-time string comparisons to prevent timing-oracle side-channel attacks during authentication.
-- **Payload Size Limits**: Custom Starlette middleware drops requests exceeding 1MB before parsing, neutralizing RAM-exhaustion (DDoS) vectors.
-- **SHA-256 Index Validation**: Verifies the integrity of the binary `.pkl` BM25 index on startup, neutralizing potential Remote Code Execution (RCE) via malicious `pickle` injection.
-- **Prompt Injection Guards**: Secures LLM structures via strict `typing.Literal` Pydantic bounds and regex-sanitized path citations.
+## In plain words
 
-## Environment Setup
-Create a `.env` file in the root of the project to configure the environment. Do not commit this file to version control.
+- **What it does:** you ask a gospel question and get a short answer, with a footnote on each statement that opens the Church source it came from.
+- **Why you can trust it:** it uses only Church study sources, checks every answer against them before you see it, and says "I couldn't find this" instead of guessing.
+- **How well it works:** in testing, about 95 of every 100 statements were backed by a source, and every scripture reference is checked.
+- **What it costs:** it's free to use, and the running cost has a fixed limit of $3 a month. When the limit is reached, it still finds the matching passages for free.
+- **My role:** I planned it, tested it, caught and fixed accuracy problems and made the decisions, using AI coding tools to build it.
 
-```env
-# Required: Your OpenAI API key for embeddings and generation
-OPENAI_API_KEY="sk-proj-..."
+## The problem
 
-# Required: Shared secret to authenticate the frontend requests to the backend
-APP_API_KEY="your-secure-random-string"
+General AI chatbots answer religious questions fluently and often wrongly: they blend sources, invent quotations and cite verses that don't say what they claim. For someone studying the gospel, a confident wrong answer is worse than none.
 
-# Optional/Prod: SHA-256 checksum of your data/index/bm25.pkl file
-# to guarantee database integrity prior to server boot.
-BM25_INDEX_SHA256="your-sha256-hash"
+This app answers only from Church study sources: the Topical Guide, Bible Dictionary, Gospel Topics, two Institute manuals and Church History Topics (15,131 passages). Every statement carries a footnote that opens the source in Gospel Library. Each answer is checked against its passages before it is shown. When the sources don't cover a question, the app says so instead of guessing.
 
-# Optional: CORS allowed origins (defaults to http://localhost:3000)
-ALLOWED_ORIGINS="http://localhost:3000,https://app.yourdomain.com"
+## Key results
 
-# Optional: Postgres (e.g. Supabase) connection string for per-user rate
-# limiting. postgres:// and postgresql:// URLs are accepted. If unset, the
-# app still starts and answers questions, with rate limiting disabled.
-# With the Supabase transaction pooler (port 6543), prepared statements are
-# turned off automatically.
-DATABASE_URL="postgresql://postgres:password@db.yourproject.supabase.co:5432/postgres"
+From the latest end-to-end evaluation (`eval/quality_v3.json`, 53 questions, real retrieval and models):
 
-# Optional: what to do if the rate-limit database is unreachable.
-# false (default) = answer anyway (fail-open); true = return 503 (fail-closed).
-RATE_LIMIT_FAIL_CLOSED="false"
-```
-
-### Database setup (rate limiting)
-On startup the backend creates the `user_query_logs` table if it doesn't exist. To create it yourself instead, or to add the indexes to a table that already exists, run [`sql/001_create_user_query_logs.sql`](sql/001_create_user_query_logs.sql) once in the Supabase SQL editor. The script is safe to re-run, and it also turns on row-level security so Supabase's public API keys can't read the table.
-
-The backend also adds the `is_admin` column at startup if it's missing; [`sql/002_add_is_admin_to_user_query_logs.sql`](sql/002_add_is_admin_to_user_query_logs.sql) does the same by hand.
-
-Signed-in users' chats are saved in `chat_conversations` and `chat_messages`, created at startup like the other table (or by hand with [`sql/003_create_chat_history.sql`](sql/003_create_chat_history.sql)). On Postgres the backend turns on row-level security for all three tables at startup. Guests' chats are never stored.
-
-### Limits and history at a glance
-| Who | Questions | Resets | Chat history |
-|---|---|---|---|
-| Guest (by IP) | 1 in total | never; signing in gives 7 a day | this browser tab only |
-| Signed in | 7 in any rolling 24 hours | a question frees up 24 hours after it was asked | saved, listed in the sidebar |
-| Admin (`ADMIN_EMAILS`) | unlimited | n/a | saved |
-
-`GET /api/v1/usage` returns the caller's allowance (`limit`, `used`, `remaining`, `reset_at`), and every answer includes the updated `usage`. A limit-reached 429 keeps its `detail` code (`GUEST_LIMIT_REACHED` / `USER_LIMIT_REACHED`) and adds `reset_at` and `usage`. `GET /api/v1/conversations` and `GET /api/v1/conversations/{id}` return the signed-in user's saved chats, and `DELETE /api/v1/conversations/{id}` deletes one (deleting doesn't give questions back); a chat that belongs to someone else is a 404. All of them need the API key, so the browser reaches them through the Next.js routes `/api/usage` and `/api/conversations`.
-
-To run the Postgres integration test against a real database:
-
-```bash
-TEST_DATABASE_URL="postgresql://postgres:postgres@localhost:5432/postgres" uv run pytest -m postgres -v --no-cov
-```
-*`--no-cov` is needed because the 70% coverage gate in `pyproject.toml` fails when only one test is selected.*
-
-### Checking retrieval quality
-`uv run python scripts/diagnose_retrieval.py` prints, for ten sample questions (or the ones you pass), the keyword (BM25) hits with the words they matched, the FAISS hits with their relevance, and the final sources. Keyword search ignores stopwords and only returns chunks that actually match a content word (see `src/backend/retrieval/keyword.py`).
-
-### Retrieval code
-Everything that finds passages lives in `src/backend/retrieval/`, behind one small `Retriever` interface (`ainvoke(query)` and `chunk_counts()`, in `base.py`). Today `HybridRetriever` fuses FAISS semantic search (`vector.py`) and BM25 keyword search (`keyword.py`) with reciprocal rank fusion (`hybrid.py`), loaded from `data/index/` by `local_index.py`. Index files are read with a restricted unpickler (`index_files.py`) that only builds the few classes they contain, so LangChain's community package isn't needed and a tampered file can't run code. A Supabase pgvector + full-text implementation only needs to provide the same two methods and be loaded in `main.load_retriever()`.
-
-### Evaluating changes
-`uv run python scripts/eval_baseline.py eval/<name>.json` runs the 15 questions in `tests/eval/questions.json` through the real pipeline (real indexes and OpenAI calls, a few cents) and records each one's intent, sources, answer length and step timings (routing, retrieval, time to first token). Compare a run against `eval/after_1x.json` after changing models, prompts or retrieval.
-
-## Data platform (Supabase)
-
-Passage search can run from Supabase Postgres instead of the FAISS/BM25 files, so nothing large is loaded into Render's memory and new collections become searchable without a redeploy.
-
-| Piece | Where |
+| Measure | Result |
 |---|---|
-| Raw pages backup | private Storage bucket `raw-data`, written by `scripts/backup_raw.py` with a `manifest.json` (path, sha256, size per file). Re-runs upload only changed files |
-| Passage store | `rag_documents` (one row per page: collection, slug, real title, canonical URL, sha256) and `rag_chunks` (passage text, `halfvec(1536)` embedding with an HNSW cosine index, generated `tsvector` with a GIN index). Schema: [`sql/004_rag_store.sql`](sql/004_rag_store.sql), also applied by `init_db()` on startup. RLS on, no public policies |
-| Search | `hybrid_search(query_embedding, query_text, k, collections)`: semantic and IDF-weighted full-text top-k fused by reciprocal rank. `match_chunks(query_embedding, k, candidate_ids, collections)`: semantic top-k plus the similarity of given passages (used with in-memory BM25), optionally within some collections. Only `postgres` and `service_role` may call them |
-| Ingestion | `scripts/ingest.py`, configured by [`data/collections.yaml`](data/collections.yaml) |
+| Faithfulness: answer claims supported by the shown passages (gpt-4o-mini judge) | **95.2%** (258 of 271) |
+| Scripture references verified against the passages | **100%** (46 of 46) |
+| Off-topic questions declined (e.g. "What is the population of Lagos?") | **5 of 5**, with 0 answerable questions declined |
+| Hardest questions judged fully faithful (gpt-4o judge) | 8 of 10 |
+| Cost per answer, including the claim check | **about $0.0015** |
+| Hard spending cap | **$3 a month** and $0.10 a day, evals included |
+| When the cap or a user's limit is reached | free passage search, with no AI cost |
+| Server memory | **about 165 MB** (512 MB instance) |
 
-`halfvec` was chosen over `vector`: text-embedding-3-small vectors survive the float16 round trip exactly (identical top-20 neighbours for every eval question) at half the storage.
+*Faithfulness* is how many of the answer's statements are backed by the passages it was given. A *judge* is a second AI model that does that checking, statement by statement.
 
-### Ingesting
-```bash
-uv run python scripts/backup_raw.py          # back up data/raw/ first (only changes upload)
-uv run python scripts/ingest.py --dry-run    # documents, passages, tokens, estimated cost
-uv run python scripts/ingest.py              # refuses to spend over $1 without --approve-cost
+## How it works
+
+```mermaid
+flowchart LR
+    U[Browser] -->|question| V["Next.js on Vercel<br/>chat UI, API proxy"]
+    U <-->|Google sign-in| A[Supabase Auth]
+    V -->|"API key, user role"| R["FastAPI on Render<br/>router, retrieval, checks"]
+    R -->|"semantic search, passages"| P[("Supabase Postgres<br/>pgvector + passages")]
+    R -->|"keyword search"| B["BM25 index<br/>in memory"]
+    R -->|"answer, claim check"| O[OpenAI]
+    R -->|"spend, limits, chats"| P
 ```
-Runs are incremental: unchanged pages (same sha256) are skipped, edited pages are re-chunked and re-embedded, and pages deleted from disk are removed with their passages. Passages are cut from the raw file text exactly as the FAISS index was, and `--reuse-embeddings` (on by default) takes their vectors from `data/index/`, so the current corpus costs nothing to load. `--max-docs N` caps a run; the next run carries on. `--force` re-writes unchanged pages too. Embeddings are batched with retries and backoff. Each page's real title ("Aaron, Descendants of") and canonical URL (redirects followed for collections with `resolve_redirects: true`) are stored, and source links use them.
 
-How it writes:
-- **Directly to Postgres when `DATABASE_URL` is in `.env`** (the default; `--store sql`). Each batch of `--batch-docs` pages (100) is one transaction: the documents with their final sha256, then their passages streamed in by binary COPY. A crash rolls the batch back, and the next run redoes it.
-- **Through Supabase's REST API** (`--store rest`, or when there's no `DATABASE_URL`). Several times slower.
-- **Pages are read and embedded one batch at a time,** so memory stays flat however many there are. Reused embeddings are held in one float32 matrix (about 60 MB).
-- **Every batch logs its progress,** pages/min and an ETA.
+**What the diagram means.** You type a question on the website. The website passes it to the app's server, with a private key so that only the website can use it. The server looks up the most relevant Church passages in two ways: by meaning, in the database, and by exact words, in a keyword index it keeps in memory. It then asks an AI model to answer using only those passages, and a second check makes sure every sentence matches a passage before you see it. Your sign-in is handled by Google, and the server records every cost so it never overspends.
 
-Measured from this repo's development machine (slow link to Supabase), re-writing the same pages with reused embeddings:
+*The rest of this section is for technical readers; the "In short" lines give the plain version.*
 
-| Run | REST | Postgres + COPY |
-|---|---|---|
-| 200 Topical Guide pages | 185 pages/min | 708 pages/min |
-| all 1,275 Bible Dictionary pages | | 878 pages/min (1,333 passages/min) |
+The browser only talks to Vercel. The Next.js API routes forward each question to Render server-side, add the shared API key and the signed-in user's role, and stream the answer back. The key never reaches the browser.
 
-Gospel Topics pages are capped at 2 a second while their redirects are resolved.
+**1. Retrieval.**
+*In short: the app finds the Church passages that best match your question.*
 
-When a run has written anything, it asks the backend to rebuild its in-memory keyword index: `POST /admin/reindex` on `BACKEND_BASE_URL` (default `https://gospel-topics-rag.onrender.com`), with `APP_API_KEY` and the admin role. `--no-reindex` skips it; the backend's own 10-minute check (below) picks the change up anyway.
+A small router first decides whether the message is small talk, a follow-up or a new topic, and rewrites follow-ups ("What did he see?") into full questions. Then two searches run together:
+- semantic search with pgvector over passage embeddings (`text-embedding-3-small`);
+- keyword search with BM25.
 
-**Adding a collection** (e.g. church history): put one `.txt` per page in a new folder under `data/raw/` (title on line 1, `Source: <url>` on line 2), add an entry to `data/collections.yaml`, add its label and URL pattern to `COLLECTIONS` in `src/backend/source_links.py`, then back up and ingest. With `RETRIEVER_BACKEND=pgvector` it's searchable immediately.
+The main reference collections and the study manuals are searched separately, so the manuals can't crowd out the older sources. A study section is added when it is close to the question. A question that names a verse ("Alma 32"), or a name that stands for one ("Moroni's promise"), puts sections about that passage first. Passages titled with the question's whole name ("Liberty Jail") rank above titles that only share one word of it ("Liberty").
 
-### Switching backends
-`RETRIEVER_BACKEND` on Render, `/health` shows the active one and its passage count under `retriever`:
+**2. Grounded answer.**
+*In short: the AI writes a short answer using only those passages, with a source after each statement.*
 
-| Value | Semantic search | Keyword search | RAM for retrieval |
-|---|---|---|---|
-| `faiss` (default) | FAISS file in memory | BM25 file in memory | all indexes |
-| `pgvector` | Supabase (pgvector) | Postgres full text | none |
-| `pgvector_bm25` | Supabase (pgvector) | BM25 built in memory from the stored passages at startup (chunk ids only, `sparse_bm25.py`); keyword-only hits below 0.30 similarity dropped | about 6 MB |
+`gpt-4o-mini` writes a short answer from the retrieved passages only, citing a source after each statement, and declines when they don't cover the question. Summing-up and interpretive filler ("This suggests…", "In summary…") is removed by rules kept in a config file. A sentence with a citation is never deleted, only trimmed or flagged.
 
-On the 30-question retrieval eval (`uv run python scripts/eval_retrieval.py`, relevance lists in `tests/eval/questions.json`, results in `eval/retrieval_comparison.json`), `pgvector_bm25` was no worse than FAISS on any question and better on one; `pgvector` was worse on 9, because Postgres full-text ranking picks weaker keyword matches than BM25. `scripts/eval_baseline.py --backend ...` compares answers end to end.
+**3. Claim check.**
+*In short: a second AI pass checks each sentence against the passages and fixes or removes any it can't back up.*
 
-`pgvector_bm25`'s BM25 query leaves out collection names (built in, plus every name and label in `data/collections.yaml`) and generic verbs ("increase", "introduce", "help"...): they say where to look or how, not what about. On the eval that took it from 97 relevant / 29 off-topic sources to 99 / 26, worse on no question than either FAISS or the unfiltered version ("What does the Bible Dictionary say about grace?" no longer cites "Bible Dictionary: Introduction"). The FAISS backend's BM25 query is unchanged.
+A second call reads each sentence against the passages: supported, not needed, or unsupported. Unsupported sentences are rewritten to what the passages say, or removed. Answers that mention both of two things people often confuse (the brother of Jared's 16 stones and the interpreters; the seer stone and the Urim and Thummim) are checked by `gpt-4o` instead, about 1 answer in 9.
 
-**Institute manuals and Church History Topics (study collections):** `scripts/fetch_manuals.py` collects the Book of Mormon Student Manual (2018), the Foundations of the Restoration Class Preparation Material (2019; the course's student readings, as there is no student manual) and Church History Topics, with the Church's permission (≤ 1 request/s, resume-safe). Each page is cut at its headings (`src/backend/ingestion/sections.py`) and every section is its own document: a deep link to the heading (`...?lang=eng&id=title8#title8`), a title like "Alma 32:21. Faith and Hope", and the scripture references it discusses (in each passage's `metadata` and on a "Scriptures:" line). Every passage starts with its section line.
+**4. Verse check.**
+*In short: every scripture reference is checked by the code itself, so a wrong verse number doesn't get through.*
 
-These collections are `group: study` in `data/collections.yaml`. With one shared top-k, their 4,971 passages displaced older sources on 16 of 27 existing eval questions, so `pgvector_bm25` searches the groups separately (`GroupedRetriever`): the core collections keep their own semantic top-4 (filtered in SQL with `hnsw.iterative_scan` and `ef_search = 200`, which matched an exact search) and their own BM25, then up to 2 study passages are added when they are at least 0.60 similar to the question or at least as similar as the best core passage. `scripts/eval_collections.py` compares runs before and after (`--tune` scores caps 2-4 x thresholds 0.55/0.60, `eval/phase_d_tuning.json`): on the 45-question eval this setting kept every older source on 26 of 27 existing questions (the 27th lost a page the before-run had found through an inexact search), made 1 existing question worse and 13 of 15 new ones better, at about 1,600 prompt tokens of passages per question.
+Every scripture reference is checked in code, without AI. The verse must be named in a shown passage next to words from the sentence it supports. Otherwise it is corrected to the verse the passage gives, narrowed to the chapter, or removed. A range such as "Ether 2:19–3:6" in a section title confirms the chapter, never a single verse.
 
-**Keeping BM25 current without a restart:** newly ingested passages are found by semantic search at once. They reach the in-memory BM25 index when it's rebuilt:
-- after an ingest run (`POST /admin/reindex`, admin only), or
-- automatically, when a check every `BM25_REFRESH_SECONDS` (default 600; `0` turns it off) sees the store changed.
+**5. Budget guard.**
+*In short: the app tracks what every answer costs and switches to free passage search before it goes over its limit.*
 
-The check is one small query: passage count, highest passage id, and latest `rag_documents.updated_at`. Ingestion replaces passages by delete and insert, and ids only grow, so any added, replaced or removed passage changes it. A trigger keeps `updated_at` current for title and URL edits. The new index is built beside the live one and swapped in with a single assignment, so queries never wait. `/health` shows `retriever.keyword_index.refreshed_at` and whether a rebuild is running.
+Every OpenAI call is priced and logged. Before a question is answered, the day's and month's spend are checked against their caps. Guests get 1 AI answer and signed-in users 7 a day. Past any limit, the question gets a passage search instead: the matching passages, with links, at no AI cost.
 
-### Rollback and planned cleanup
-FAISS stays as the instant fallback: set `RETRIEVER_BACKEND=faiss` and redeploy. **FAISS rollback is only valid until Phase D data is ingested; remove FAISS after Phase D is stable.** The FAISS files hold only today's three collections, so after Phase D a rollback would silently drop the new material from answers.
+## Engineering decisions and trade-offs
 
-Removing FAISS means deleting:
-- `data/index/*` and `scripts/build_local_index.py`
-- the FAISS-only modules in `src/backend/retrieval/`: `local_index.py`, `vector.py`, `index_files.py` and `hybrid.py`'s `HybridRetriever` (`keyword.py`'s BM25 scorer stays: `pgvector_bm25` uses it)
-- the `faiss-cpu` dependency and `BM25_INDEX_SHA256`
-- `--reuse-embeddings` in `scripts/ingest.py`
+- **pgvector instead of FAISS, for memory.** The FAISS and BM25 files held everything in RAM, about 290–375 MB on a 512 MB instance. Vectors now live in Supabase (`halfvec`, which halves storage with identical neighbours on the eval). The in-memory BM25 keeps only word ids and chunk ids in flat arrays (about 6 MB), and text comes back with the database query. Startup memory fell to about 160 MB, and new collections are searchable without a redeploy.
+- **gpt-4o only where it pays.** The larger model catches false links between confusable topics that gpt-4o-mini misses. Using it for every check would multiply the cost, so it runs only for answers that name both sides of a known pair. It's switched with `CLAIM_ESCALATION_ENABLED`, and its cost counts in the same budget.
+- **A hard budget, with a free fallback.** The app has a fixed monthly cap instead of open-ended spend. When it's reached, users still get useful results from passage search, not an error page.
+- **Separate searches for old and new collections.** One shared search let the 4,971 manual passages displace better sources on 16 of 27 existing questions. Searching the groups separately and adding at most 2 study sections fixed that.
+- **Rules in code where code is reliable.** Verse checking, filler removal and sentence tidying are deterministic and unit-tested. AI is used for what code can't judge: whether a sentence is supported.
+- **Evals before every merge.** Retrieval changes run a free retrieval eval (no question may get worse). Answer changes run a paid end-to-end eval capped per run; the cap is checked before every call. A change that makes any question worse is fixed or explained before it ships.
+- **Known limits written down.** Where the data falls short, the issue is recorded rather than hidden (see [KNOWN_ISSUES.md](https://github.com/SegunOladeinde/Gospel-topics-RAG/blob/main/KNOWN_ISSUES.md)).
 
-## Local Development
+## Quality and testing
 
-### 1. Start the FastAPI Backend
-Ensure your Python environment is set up and locked via `uv`. From the root repository directory, start the server:
+- **CI on every pull request** (GitHub Actions): ruff, and about 490 backend tests (pytest, 70% coverage gate, currently about 93%). On the frontend: ESLint, 88 tests and a production build.
+- **Evals:**
+  - `scripts/eval_collections.py` runs the 53 questions in `tests/eval/questions.json`. It checks retrieval relevance, faithfulness, verified references, declines and cost, and compares the result with the main branch.
+  - `scripts/eval_phrases.py` shows passage search before and after a ranking change.
+  - Results are committed under `eval/`.
+- **Known issues:** [KNOWN_ISSUES.md](https://github.com/SegunOladeinde/Gospel-topics-RAG/blob/main/KNOWN_ISSUES.md). For example, "What did the brother of Jared see?" misses Ether 3:6, because the scripture text itself isn't ingested yet.
+
+## Tech stack
+
+- **Frontend:** Next.js 16, React, TypeScript, Tailwind CSS, on Vercel
+- **Backend:** Python 3.12, FastAPI, LangChain, `uv`, on Render
+- **Data and auth:** Supabase (Postgres, pgvector, Auth with Google sign-in)
+- **Search:** pgvector semantic search plus an in-memory BM25 index
+- **Models:** OpenAI `gpt-4o-mini` (answers, claim check), `gpt-4o` (confusable topics only), `text-embedding-3-small`
+
+## Content and disclaimer
+
+This is not an official product of The Church of Jesus Christ of Latter-day Saints. All content comes from Church study materials published at [churchofjesuschrist.org](https://www.churchofjesuschrist.org), and every footnote links to the source page in Gospel Library. Answers are study aids, not Church statements of doctrine.
+
+## How it was built
+
+Built by Segun Oladeinde, using AI-assisted development (Claude Code) for implementation. I directed the plan, reviewed every change, tested it and made the trade-off decisions.
+
+## Local setup
 
 ```bash
-uv run uvicorn src.backend.main:app --reload --port 8000
-```
-*The endpoint will be available at `http://localhost:8000`. Interactive API documentation can be viewed at `http://localhost:8000/docs`.*
+# Backend (from the repository root)
+uv sync
+uv run uvicorn src.backend.main:app --reload --port 8000   # http://localhost:8000/docs
 
-### 2. Start the Next.js Frontend
-Navigate into the Next.js application directory and run the Node development server:
-
-```bash
+# Frontend
 cd src/frontend
-npm run dev
-```
-*The user interface will be available at `http://localhost:3000`.*
+npm ci
+npm run dev                                                # http://localhost:3000
 
-## Deployment
-
-The backend runs on **Render** (`https://gospel-topics-rag.onrender.com`) and the frontend on **Vercel** (`https://gospel-topics-rag.vercel.app`). The browser only talks to Vercel. The Next.js route `src/frontend/src/app/api/query/route.ts` forwards each question to Render server-side and attaches the API key there, so the key never reaches the browser.
-
-### Backend on Render
-The service is described in [`render.yaml`](render.yaml) (a Render Blueprint):
-
-| Setting | Value |
-|---|---|
-| Build command | `uv sync --frozen --no-dev && uv cache prune --ci` |
-| Start command | `uv run --no-dev uvicorn src.backend.main:app --host 0.0.0.0 --port $PORT` |
-| Python | taken from `.python-version` (3.12) |
-| Health check path | `/health` |
-| Auto-deploy | on every commit to `main` |
-
-`--no-dev` is needed in **both** commands: `uv run` re-syncs the default dependency groups before it runs, so without it the start command would reinstall pytest and coverage on every boot.
-
-Environment variables (Render dashboard → Environment; never commit values):
-
-| Variable | Required | Value |
-|---|---|---|
-| `OPENAI_API_KEY` | yes | OpenAI key used for embeddings and chat |
-| `APP_API_KEY` | yes | Shared secret; must equal `BACKEND_API_KEY` on Vercel |
-| `DATABASE_URL` | for rate limiting | Supabase **session pooler** URL (port 5432, user `postgres.<project-ref>`). `postgres://` is fine. If unset, rate limiting is off |
-| `ALLOWED_ORIGINS` | recommended | `https://gospel-topics-rag.vercel.app` (comma-separated for more; spaces and trailing slashes are ignored) |
-| `BM25_INDEX_SHA256` | recommended | SHA-256 of `data/index/bm25.pkl`; startup refuses to load a file that doesn't match |
-| `RATE_LIMIT_FAIL_CLOSED` | no | `true` returns 503 when the rate-limit database is down; default `false` answers anyway |
-| `RETRIEVER_BACKEND` | no | `faiss` (default, index files in memory), `pgvector` or `pgvector_bm25` (Supabase; need `DATABASE_URL` and an ingested store). Production runs `pgvector_bm25` |
-| `CLAIM_CHECK_MODEL` | no | the model that checks each answer's claims against its sources (default `gpt-4o-mini`) |
-| `MONTHLY_AI_BUDGET_USD` | no | the app's own OpenAI budget for a calendar month (UTC), evals and ingestion included (default `3.00`); once reached, questions get a passage search instead of an AI answer |
-| `DAILY_AI_BUDGET_USD` | no | the same for one UTC day, answers and searches only (default `0.10`). `GET /admin/usage` (admins) shows the spend |
-| `BM25_REFRESH_SECONDS` | no | `pgvector_bm25` only: how often to check the store for changes and rebuild the keyword index (default `600`; `0` = only on `POST /admin/reindex`) |
-
-To get the value for `BM25_INDEX_SHA256` (update it whenever you rebuild the index):
-
-```bash
-uv run python -c "import hashlib; print(hashlib.sha256(open('data/index/bm25.pkl','rb').read()).hexdigest())"
+# Checks
+uv run ruff check . && uv run pytest
+cd src/frontend && npm run lint && npm test
 ```
 
-Use the session pooler rather than the transaction pooler (6543): Render runs one long-lived process, which is what session mode is for. The direct `db.<ref>.supabase.co` host needs IPv6 or Supabase's IPv4 add-on.
-
-Memory: `/health` reports the process's resident memory as `memory_mb`. Measured live with `pgvector_bm25` and 10,160 passages:
-
-| | Before (rank_bm25, passages in memory) | Now (`SparseBm25`) |
-|---|---|---|
-| Startup | 301 MB | 156 MB |
-| After a rebuild | 355 MB | 164 MB (peak 172) |
-| Warm (after questions) | 369 MB | about 200 MB |
-| Rebuild on a warm instance | | peak 207 MB |
-
-What changed:
-- **`SparseBm25` replaces rank_bm25.** It keeps word ids, frequencies and chunk ids in flat arrays (6.3 MB) and holds no text: keyword hits' text comes back from `match_chunks`. Scores are bit-identical to rank_bm25.
-- **Streamed builds:** the index is built from passages streamed 500 at a time, without sorting or copying.
-- **Memory handed back:** `gc.collect()` and `malloc_trim` run after each build, and glibc is capped at 2 malloc arenas.
-- **No faiss on the pgvector paths:** faiss and rank_bm25 are only imported by the `faiss` backend.
-
-The FAISS backend used about 290 MB after startup and about 375 MB after queries.
-
-Projection, assuming the data-dependent part grows linearly with the passage count. That's conservative, since the vocabulary grows more slowly than the passages:
-- **Fixed part:** 156 MB of startup is imports and clients. The first questions add about 41 MB of one-time warm-up, whatever the data size.
-- **Data-dependent part:** at most 19 MB per current corpus (index arrays plus allocator residue). A rebuild needs up to 15 MB more on top.
-- **Formula:** warm-instance rebuild peak = 200 + 19 × (x − 1) + 15 × x MB.
-
-| Data | Startup | Warm | Rebuild peak |
-|---|---|---|---|
-| 1× (10,160 passages) | 156 | 200 | 215 (measured 207) |
-| 2.5× | 185 | 229 | 266 |
-| 4× | 213 | 257 | 317 |
-
-All of these fit a 512 MB instance with `WEB_CONCURRENCY=1`. Each extra uvicorn worker loads its own copy of everything, so don't raise `WEB_CONCURRENCY` on a 512 MB instance.
-
-### Frontend on Vercel
-- Root directory: `src/frontend` (framework preset: Next.js)
-- Environment variables (Project → Settings → Environment Variables → Production):
-
-| Variable | Value |
-|---|---|
-| `BACKEND_URL` | `https://gospel-topics-rag.onrender.com/api/v1/query`, the **full endpoint path**, not just the host |
-| `BACKEND_API_KEY` | same value as `APP_API_KEY` on Render |
-| `NEXT_PUBLIC_SUPABASE_URL` | The Supabase project URL (Project Settings → API) |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The project's publishable key (`sb_publishable_…`, Project Settings → API Keys). Public by design |
-| `NEXT_PUBLIC_EMAIL_SIGNIN_ENABLED` | Optional, default off. `true` adds "Email me a sign-in link" to the sign-in window. Turn it on only after setting Supabase's Magic Link and Confirm signup templates to `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email` and custom SMTP (the built-in email only reaches project members). Redeploy after changing it |
-| `ADMIN_EMAILS` | Optional. Comma-separated emails (case-insensitive, spaces ignored) whose users get unlimited questions, e.g. `you@example.com,other@example.com`. Only a **verified** email counts (Google sign-in, or an opened sign-in link). Unset or empty means nobody is an admin |
-
-Admins: `/api/query` checks the signed-in user's verified emails against `ADMIN_EMAILS` and, for a match, sends `X-User-Role: admin` to the backend, which then skips the daily question limit (the 10/minute burst limit still applies). Any `X-User-Role` sent by the browser is dropped. Admin questions are still logged in `user_query_logs` with `is_admin = true`, and those rows never count toward a limit. Admins see an "Admin · unlimited" badge next to their avatar.
-
-The query routes (`/api/query` and `/api/query/stream`) set `maxDuration = 300`, the most the Hobby plan allows with Fluid compute. They wait up to 150 seconds for the backend's first byte, enough to sit out a Render cold start. Once awake, the backend opens the stream with an SSE keep-alive comment straight away, and repeats it every 5 seconds while it routes and searches, so the stream is never silent. The other routes wait up to 55 seconds. If the backend times out, is unreachable, or returns Render's 502/503/504 page, the user sees "Waking up the server, please try again in a moment."
-
-### Checking a deployment
-```bash
-curl https://gospel-topics-rag.onrender.com/health
-# {"status":"ok","commit":"<short sha>","indexes_loaded":true,"db":"ok",
-#  "retriever":{"backend":"pgvector_bm25","chunks":15131,"keyword_index":{...}},"memory_mb":...}
-```
-- `commit` should match the latest commit on `main` (`git log -1 --format=%h`). If it doesn't, the new build hasn't gone live yet; check Render → Events.
-- `db` is `ok`, `disabled` (no `DATABASE_URL`), or `error` (database unreachable). `error` makes `status` read `degraded` but still returns HTTP 200, because questions are still answered and Render shouldn't restart the service.
-- `/health` returns 503 only while the indexes are still loading.
-- The Render startup log lists the commit, which env vars are set (names only), the CORS origins and the index chunk counts.
+Create a `.env` in the repository root (never commit it). The environment variables for the backend and the frontend are listed in [docs/OPERATIONS.md](https://github.com/SegunOladeinde/Gospel-topics-RAG/blob/main/docs/OPERATIONS.md#backend-on-render), with database setup, ingestion and deployment.
