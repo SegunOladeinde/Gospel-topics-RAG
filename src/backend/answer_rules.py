@@ -62,6 +62,28 @@ def _patterns() -> tuple[re.Pattern | None, re.Pattern | None, re.Pattern | None
     return starts, contains, tails
 
 
+@lru_cache(maxsize=1)
+def _openers() -> re.Pattern | None:
+    """The "openers" of data/answer_filler.yaml: wording at a sentence's start
+    that is dropped whether or not the sentence is cited."""
+    phrases = sorted(filler_config()["openers"], key=len, reverse=True)
+    if not phrases:
+        return None
+    return re.compile(r"^(?P<lead>\s*[“\"'(]*)(?:" + "|".join(phrase_pattern(p) for p in phrases) + r")\b\s*,?\s*",
+                      re.IGNORECASE)
+
+
+def _drop_opener(sentence: str) -> str:
+    """ "It's important to remember that the Lord's servants have taught ..." ->
+    "The Lord's servants have taught ...": the rest of the sentence, and its
+    citation, stay."""
+    openers = _openers()
+    match = openers.match(sentence) if openers else None
+    if not match or not sentence[match.end():].strip():
+        return sentence
+    return match["lead"] + capitalise(sentence[match.end():])
+
+
 @dataclass
 class Removal:
     original: str
@@ -109,6 +131,7 @@ def remove_interpretation(answer: str) -> tuple[str, list[Removal]]:
                 kept.append(sentence)
                 continue
             trimmed, tail_left = _cut_tail(sentence, tails)
+            trimmed = _drop_opener(trimmed)
             interpretive = bool((starts and starts.search(trimmed)) or (contains and contains.search(trimmed)))
             if interpretive and not is_cited(trimmed):
                 removals.append(Removal(sentence.strip(), ""))

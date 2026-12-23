@@ -85,3 +85,25 @@ def test_no_additionally_dangles_after_a_removed_sentence():
     text, _ = remove_interpretation(answer)
     assert text == ("It promises blessings (Gospel Topics: Word of Wisdom).\n\n"
                     "Nephi built a ship. Also, he crossed the sea.")
+
+
+# The live answer to "Does the Word of Wisdom forbid coffee and tea?" (2026-12-23), last paragraph.
+WOW_REMEMBER = ("It's important to remember that the Lord's servants have taught that obeying the Word of Wisdom "
+                "is essential for receiving the full blessings of the restored gospel, including participation in "
+                "baptism, missionary service, and temple ordinances (Gospel Topics: Word of Wisdom (Study Guide)).")
+
+
+def test_an_important_to_remember_opener_goes_and_the_cited_sentence_stays():
+    text, removals = remove_interpretation("The Lord prohibits tea and coffee (Gospel Topics: Word of Wisdom).\n\n"
+                                           + WOW_REMEMBER)
+    assert text.endswith("\n\nThe Lord's servants have taught that obeying the Word of Wisdom is essential for "
+                         "receiving the full blessings of the restored gospel, including participation in baptism, "
+                         "missionary service, and temple ordinances (Gospel Topics: Word of Wisdom (Study Guide)).")
+    assert [r.flagged for r in removals] == [False]
+
+
+def test_close_variants_of_the_opener_go_too():
+    for opener in ("It is important to remember that", "It’s important to note that", "It is worth noting that,",
+                   "Remember that"):
+        text, _ = remove_interpretation(f"{opener} baptism is by immersion (Topical Guide: Baptism).")
+        assert text == "Baptism is by immersion (Topical Guide: Baptism).", opener

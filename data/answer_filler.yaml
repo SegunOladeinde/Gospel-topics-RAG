@@ -71,3 +71,22 @@ connectors:
   - similarly
   - likewise
   - besides
+
+# Dropped from the start of any sentence, cited or not; the rest is kept and
+# capitalised: "It's important to remember that the Lord's servants have
+# taught ... (Gospel Topics)" -> "The Lord's servants have taught ... (Gospel Topics)".
+openers:
+  - it's important to remember that
+  - it is important to remember that
+  - it's important to remember
+  - it is important to remember
+  - it's important to note that
+  - it is important to note that
+  - it's important to understand that
+  - it is important to understand that
+  - it's worth noting that
+  - it is worth noting that
+  - it's essential to remember that
+  - it is essential to remember that
+  - it should be noted that
+  - remember that
