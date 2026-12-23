@@ -1,0 +1,184 @@
+{
+ "Who was the brother of Jared?": {
+  "phrases": [
+   "brother of jared"
+  ],
+  "before": [
+   "Topical Guide: Brother",
+   "Topical Guide: Sight",
+   "Bible Dictionary: Jacob",
+   "Topical Guide: Finger",
+   "Bible Dictionary: Judah"
+  ],
+  "after": [
+   "Institute Manual (Book of Mormon): Ether 1:34–35. The Brother of Jared’s Name",
+   "Topical Guide: Sight",
+   "Bible Dictionary: Jacob",
+   "Topical Guide: Finger",
+   "Bible Dictionary: Judah"
+  ]
+ },
+ "What happened at Liberty Jail?": {
+  "phrases": [
+   "liberty jail"
+  ],
+  "before": [
+   "Topical Guide: Liberty",
+   "Bible Dictionary: Libertines",
+   "Gospel Topics: Prison Ministry",
+   "Church History Topics: Liberty Jail"
+  ],
+  "after": [
+   "Church History Topics: Liberty Jail",
+   "Bible Dictionary: Libertines",
+   "Gospel Topics: Prison Ministry",
+   "Topical Guide: Liberty"
+  ]
+ },
+ "Does the Word of Wisdom forbid coffee and tea?": {
+  "phrases": [
+   "word of wisdom"
+  ],
+  "before": [
+   "Gospel Topics: Word of Wisdom",
+   "Gospel Topics: Word of Wisdom (Study Guide)",
+   "Topical Guide: Hot Drinks",
+   "Church History Topics: Word of Wisdom (D&C 89) — Context for the Revelation",
+   "Church History Topics: Word of Wisdom (D&C 89) — Word of Wisdom Observance"
+  ],
+  "after": [
+   "Gospel Topics: Word of Wisdom",
+   "Gospel Topics: Word of Wisdom (Study Guide)",
+   "Church History Topics: Word of Wisdom (D&C 89) — Context for the Revelation",
+   "Church History Topics: Word of Wisdom (D&C 89) — Word of Wisdom Observance",
+   "Topical Guide: Hot Drinks"
+  ]
+ },
+ "What is the significance of the Urim and Thummim?": {
+  "phrases": [
+   "urim and thummim"
+  ],
+  "before": [
+   "Bible Dictionary: Urim and Thummim",
+   "Topical Guide: Urim and Thummim",
+   "Topical Guide: Thummim",
+   "Gospel Topics: Urim and Thummim",
+   "Bible Dictionary: Thummim"
+  ],
+  "after": [
+   "Bible Dictionary: Urim and Thummim",
+   "Topical Guide: Urim and Thummim",
+   "Gospel Topics: Urim and Thummim",
+   "Topical Guide: Seer Stones",
+   "Institute Manual (Book of Mormon): Mosiah 8:13. Interpreters"
+  ]
+ },
+ "Who was Emma Smith?": {
+  "phrases": [
+   "emma smith"
+  ],
+  "before": [
+   "Gospel Topics: Plural Marriage",
+   "Gospel Topics: Book of Mormon Geography",
+   "Gospel Topics: Relief Society",
+   "Topical Guide: Smith, Joseph",
+   "Topical Guide: Smith"
+  ],
+  "after": [
+   "Church History Topics: Emma Hale Smith",
+   "Church History Topics: Emma Hale Smith — Later Years",
+   "Gospel Topics: Plural Marriage",
+   "Gospel Topics: Book of Mormon Geography",
+   "Gospel Topics: Relief Society"
+  ]
+ },
+ "Who were the sons of Mosiah?": {
+  "phrases": [
+   "sons of mosiah"
+  ],
+  "before": [
+   "Topical Guide: Son",
+   "Bible Dictionary: Herod",
+   "Topical Guide: Sons and Daughters of God",
+   "Topical Guide: God the Father, Jehovah",
+   "Bible Dictionary: Boanerges"
+  ],
+  "after": [
+   "Bible Dictionary: Herod",
+   "Topical Guide: Sons and Daughters of God",
+   "Topical Guide: God the Father, Jehovah",
+   "Bible Dictionary: Boanerges",
+   "Topical Guide: Brotherhood and Sisterhood"
+  ]
+ },
+ "What happened in Zion's Camp?": {
+  "phrases": [
+   "zion camp"
+  ],
+  "before": [
+   "Topical Guide: Camp",
+   "Bible Dictionary: Zion",
+   "Gospel Topics: Zion",
+   "Topical Guide: Quail",
+   "Bible Dictionary: Sabbath day’s journey"
+  ],
+  "after": [
+   "Church History Topics: Zion’s Camp (Camp of Israel)",
+   "Topical Guide: Quail",
+   "Bible Dictionary: Sabbath day’s journey",
+   "Topical Guide: Camp",
+   "Bible Dictionary: Zion"
+  ]
+ },
+ "What is the law of Moses?": {
+  "phrases": [
+   "law of moses"
+  ],
+  "before": [
+   "Bible Dictionary: Moses, law of",
+   "Topical Guide: Law of Moses",
+   "Bible Dictionary: Law of Moses",
+   "Bible Dictionary: Bible",
+   "Topical Guide: Law"
+  ],
+  "after": [
+   "Topical Guide: Law of Moses",
+   "Bible Dictionary: Law of Moses",
+   "Institute Manual (Book of Mormon): 3 Nephi 12:17–20, 46–47. The Law of Moses Was Fulfilled by Jesus Christ",
+   "Institute Manual (Book of Mormon): 3 Nephi 15:2–8. The Law of Moses and the Higher Law",
+   "Bible Dictionary: Moses, law of"
+  ]
+ },
+ "What were the 16 stones?": {
+  "phrases": [],
+  "before": [
+   "Topical Guide: Seer Stones",
+   "Topical Guide: Stone",
+   "Topical Guide: Engrave"
+  ],
+  "after": [
+   "Institute Manual (Book of Mormon): Ether 2:19–3:6. Obtaining Light Was a Growing Experience",
+   "Institute Manual (Book of Mormon): Chapter 50: Ether 1–5 — Suggested Assignments",
+   "Topical Guide: Stone",
+   "Topical Guide: Seer Stones",
+   "Topical Guide: Rock"
+  ]
+ },
+ "What is Moroni's promise at the end of the Book of Mormon?": {
+  "phrases": [],
+  "before": [
+   "Topical Guide: Promise",
+   "Gospel Topics: Book of Mormon (Study Guide)",
+   "Gospel Topics: Joseph Smith’s Character",
+   "Gospel Topics: Book of Mormon Translation",
+   "Gospel Topics: Origins of the Book of Abraham"
+  ],
+  "after": [
+   "Institute Manual (Book of Mormon): Moroni 10:4–5. Receiving a Testimony of the Book of Mormon",
+   "Institute Manual (Book of Mormon): Moroni 10:4. “With Real Intent”",
+   "Topical Guide: Promise",
+   "Gospel Topics: Book of Mormon (Study Guide)",
+   "Gospel Topics: Joseph Smith’s Character"
+  ]
+ }
+}

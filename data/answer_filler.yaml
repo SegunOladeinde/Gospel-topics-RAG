@@ -1,0 +1,73 @@
+# Wording the model adds that interprets or sums up instead of stating what a
+# passage says. answer_rules.remove_interpretation() takes it out after the
+# answer is written and before its claims are checked. Add a phrase by adding
+# a line; matching ignores case and treats any run of spaces as one.
+#
+# A sentence that carries a citation (a source's name in brackets, or a
+# scripture reference) is never removed: it's kept and logged as flagged, so
+# no footnote is lost. The claim check still sees it.
+
+# A sentence that starts with one of these is removed. After "this", one
+# word may come between: "This promise emphasizes ..." matches "this emphasizes".
+starts:
+  - in summary
+  - in conclusion
+  - to summarize
+  - to summarise
+  - to sum up
+  - overall
+  - this suggests
+  - this aligns with
+  - this reflects
+  - this shows
+  - this emphasizes
+  - this emphasises
+  - this highlights
+  - this demonstrates
+  - this illustrates
+  - this underscores
+  - this reminds us
+  - this teaches us
+  - this means that
+
+# A sentence that contains one of these anywhere is removed.
+contains:
+  - serves as a powerful example
+  - serves as a powerful reminder
+  - is not just about
+  - is not merely about
+  - it takes effort
+  - highlighting the importance of
+
+# From a comma before one of these to the end of the sentence is cut
+# ("..., highlighting her role."), keeping a source citation at its end.
+# Not cut when the cut part names a scripture reference: flagged instead.
+tails:
+  - indicating
+  - highlighting
+  - showing that
+  - emphasizing
+  - emphasising
+  - underscoring
+  - demonstrating
+  - illustrating
+  - reflecting
+  - suggesting
+  - which highlights
+  - which shows
+  - which emphasizes
+  - which underscores
+  - which reflects
+
+# Openers that only make sense after the sentence before them. When that
+# sentence was removed (or rewritten away), or it's the first sentence of the
+# answer, the opener is dropped: "Additionally, the Lord ..." -> "The Lord ...".
+connectors:
+  - additionally
+  - also
+  - furthermore
+  - moreover
+  - in addition
+  - similarly
+  - likewise
+  - besides

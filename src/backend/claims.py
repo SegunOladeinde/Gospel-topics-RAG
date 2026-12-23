@@ -36,6 +36,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from src.backend.answer_tidy import drop_connector, fit_rewrite
+
 logger = logging.getLogger(__name__)
 
 NOT_FOUND = "I couldn't find this in the sources I have."
@@ -82,6 +84,15 @@ keeping its wording and tone as far as possible, or "" if nothing in it is suppo
 Each passage starts with its source's name. Naming a listed source ("Gospel Topics explains",
 "(Institute Manual: 1 Nephi 4:10)") is fine and never makes a sentence U; keep such names in fixes.
 Judge only against the passages, never against your own knowledge."""
+
+
+# Added for an answer that mentions both sides of an easily confused pair
+# (data/confusable_pairs.yaml), which the small model otherwise lets through.
+WATCH_NOTE = """
+
+This answer mentions both sides of things often confused: {pairs}. Any sentence that connects or
+equates the two sides, or presents one as part of the other, is U unless ONE passage makes that
+exact link."""
 
 
 class SentenceVerdict(BaseModel):
@@ -145,13 +156,16 @@ def declined(answer: str) -> bool:
 
 
 async def check_claims(answer: str, passages: list[str], model, suggestion: str | None = None,
-                       prompt: str = CHECK_PROMPT, timeout: float | None = None) -> ClaimCheck:
+                       prompt: str = CHECK_PROMPT, timeout: float | None = None,
+                       watch: list[str] | None = None) -> ClaimCheck:
     """Check the answer's sentences against the passages (see the module docstring).
 
     model: a chat model (temperature 0). suggestion: a related question for
     the "couldn't find this" reply if the answer has to be replaced. prompt
     and timeout (seconds a try may take; CHECK_TIMEOUT_SECONDS by default)
-    are for the larger model and the eval's judge.
+    are for the larger model and the eval's judge. watch: names of easily
+    confused pairs the answer mentions ("the seer stone / the Urim and
+    Thummim"): the check is told to look hard at links between them.
     """
     result = ClaimCheck(answer=answer)
     spans = split_sentences(answer)
@@ -161,7 +175,8 @@ async def check_claims(answer: str, passages: list[str], model, suggestion: str 
     numbered_sentences = "\n".join(f"{n}. {answer[s:e].strip()}" for n, (s, e) in enumerate(spans, start=1))
     messages = [
         ("system", prompt),
-        ("human", f"Passages:\n{numbered_passages}\n\nAnswer sentences:\n{numbered_sentences}"),
+        ("human", f"Passages:\n{numbered_passages}\n\nAnswer sentences:\n{numbered_sentences}"
+                  + (WATCH_NOTE.format(pairs="; ".join(watch)) if watch else "")),
     ]
     started = time.perf_counter()
     checker = model.with_structured_output(Verdicts, include_raw=True)
@@ -197,7 +212,9 @@ async def check_claims(answer: str, passages: list[str], model, suggestion: str 
             continue
         result.unsupported += 1
         sentence = answer[start:end].strip()
-        replacement = verdict.fix.strip()
+        # Capitalised, with its full stop and its source's name (answer_tidy.fit_rewrite):
+        # "...(Gospel Topics). the Word of Wisdom encourages..." can't happen.
+        replacement = fit_rewrite(sentence, verdict.fix)
         edits.append((start, end, replacement))
         result.changes.append(ClaimChange(sentence, replacement))
         logger.info("Unsupported claim %s: %r -> %r", "rewritten" if replacement else "removed", sentence, replacement)
@@ -210,15 +227,42 @@ async def check_claims(answer: str, passages: list[str], model, suggestion: str 
         logger.info("Answer replaced by the not-found reply: %d of %d claims removed, %d supported as written.",
                     removed, claims, result.supported)
         return result
+    edits = _drop_dangling_connectors(answer, spans, edits)
     text = answer
     for start, end, replacement in sorted(edits, reverse=True):
         text = text[:start] + replacement + text[end:]
     # Tidy what removals leave behind: doubled spaces, empty lines, a space before punctuation.
     text = re.sub(r"[ \t]{2,}", " ", text)
     text = re.sub(r"[ \t]+\n", "\n", text)
+    text = re.sub(r"(?m)^[ \t]+(?=\S)", lambda m: m.group() if text[m.end()] in "-*0123456789" else "", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
     result.answer = text.strip()
     return result
+
+
+def _drop_dangling_connectors(answer: str, spans: list[tuple[int, int]],
+                              edits: list[tuple[int, int, str]]) -> list[tuple[int, int, str]]:
+    """The edits, plus one per sentence left opening with "Additionally," (or
+    the like) after the sentence before it on its line was removed: that
+    opener now points at nothing (answer_tidy.drop_connector)."""
+    by_start = {start: replacement for start, _, replacement in edits}
+    extra = []
+    line_start, removed_before, kept_before = -1, False, False
+    for start, end in spans:
+        this_line = answer.rfind("\n", 0, start)
+        if this_line != line_start:
+            line_start, removed_before, kept_before = this_line, False, False
+        text = by_start.get(start, answer[start:end])
+        if not text:
+            removed_before = True
+            continue
+        if removed_before and not kept_before and (dropped := drop_connector(text)) != text:
+            if start in by_start:
+                by_start[start] = dropped
+            else:
+                extra.append((start, end, dropped))
+        kept_before = True
+    return [(start, end, by_start[start]) for start, end, _ in edits] + extra
 
 
 def not_found_reply(suggestion: str | None = None) -> str:

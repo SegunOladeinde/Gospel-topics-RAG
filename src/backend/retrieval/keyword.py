@@ -53,10 +53,44 @@ _WORD = re.compile(r"[A-Za-z0-9]+(?:'[A-Za-z]+)?")
 _SUFFIXES = ("", ".", ",", "?", ";", ":")
 
 
-def content_words(question: str, extra_stopwords: frozenset[str] = frozenset()) -> list[str]:
-    """The question's words minus stopwords, de-duplicated, in order."""
+_ONES = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+         "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
+_TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+# A number counting something ("16 stones", "12 apostles"): a lower-case word
+# follows. Not a reference's chapter ("Alma 32 teaches", "D&C 89 says"), nor
+# part of a verse or date ("3:5", "1,000").
+_COUNT = re.compile(r"(?<![\w:.,–-])([2-9]|[1-9][0-9])(?=\s+[a-z])")
+
+
+
+def number_word(n: int) -> str:
+    """2 -> "two", 16 -> "sixteen", 40 -> "forty" (the corpus writes 21 as "twenty-one", one token)."""
+    if n < 20:
+        return _ONES[n]
+    return _TENS[n // 10] + ("-" + _ONES[n % 10] if n % 10 else "")
+
+
+def spell_counts(question: str) -> str:
+    """The question with each count also written as a word: "What were the 16
+    stones?" -> "What were the 16 sixteen stones?", so keyword search finds the
+    passages that write "sixteen small stones"."""
+    from src.backend.retrieval.references import (
+        REFERENCE,  # references imports nothing from here
+    )
+
+    def spell(match: re.Match) -> str:
+        context = question[max(0, match.start() - 30): match.end()]
+        if any(m.end() == len(context) for m in REFERENCE.finditer(context)):
+            return match.group()  # a chapter: "Alma 32", "D&C 89", "1 Nephi 3"
+        return f"{match.group()} {number_word(int(match.group()))}"
+
+    return _COUNT.sub(spell, question)
+
+
+def content_words(question: str, extra_stopwords: frozenset[str] = frozenset(), spell: bool = True) -> list[str]:
+    """The question's words minus stopwords, de-duplicated, in order (counts also as words)."""
     seen: dict[str, None] = {}
-    for word in _WORD.findall(question):
+    for word in _WORD.findall(spell_counts(question) if spell else question):
         if word.lower() not in STOPWORDS and word.lower() not in extra_stopwords:
             seen.setdefault(word.lower(), None)
     return list(seen)
@@ -179,11 +213,11 @@ def full_text_query(question: str) -> str:
     ...)), so unlike BM25 no spelling variants are needed. Only [a-z0-9]
     survive, so the result is always valid tsquery syntax. "" if nothing's left.
     """
-    text = question.lower()
+    text = spell_counts(question).lower()  # before lower-casing: "Alma 32" isn't a count
     for phrase in COLLECTION_PHRASES:
         text = re.sub(rf"\b{phrase}\b", " ", text)
     terms: dict[str, None] = {}
-    for word in content_words(text):
+    for word in content_words(text, spell=False):
         term = _NOT_TERM.sub("", word.split("'")[0])
         if term and term not in GENERIC_VERBS and term not in STOPWORDS:
             terms.setdefault(term, None)

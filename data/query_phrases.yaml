@@ -1,0 +1,54 @@
+# Names and phrases in questions (src/backend/retrieval/phrases.py, references.py).
+# Matching ignores case, punctuation and "'s".
+
+# Phrases too common to say what a question is about: no passage is moved
+# up for naming them. "What is Moroni's promise at the end of the Book of
+# Mormon?" is about the promise, not every page titled "Book of Mormon".
+ignore:
+  - Book of Mormon
+  - Jesus Christ
+  - Jesus
+  - Christ
+  - Joseph Smith
+  - Joseph Smith Jr
+  - the Lord
+  - Lord
+  - God
+  - the Savior
+  - Savior
+  - Holy Ghost
+  - Holy Spirit
+  - Heavenly Father
+  - God the Father
+  - Son of God
+  - Church of Jesus Christ
+  - Latter-day Saints
+  - Latter day Saints
+  - Doctrine and Covenants
+  - Pearl of Great Price
+  - Old Testament
+  - New Testament
+  - Bible Dictionary
+  - Topical Guide
+  - Gospel Topics
+  - Institute Manual
+  - Church History
+  - Church History Topics
+  - Guide to the Scriptures
+  - General Conference
+
+# Names that stand for a scripture passage the question doesn't cite: the
+# question is treated as naming that reference too, so the sections about it
+# come first (references.py), and the study collections' keyword search also
+# looks for the reference, so their sections about it can be found.
+# "What is Moroni's promise?" -> Moroni 10:3–5.
+references:
+  Moroni's promise: Moroni 10:3–5
+  16 stones: Ether 3:1–6
+  sixteen stones: Ether 3:1–6
+  # What the brother of Jared saw: the Lord's finger, then the Lord himself
+  # (Ether 3:6–16; the Institute Manual's "Ether 3:15. Never Have I Showed Myself
+  # unto Man" and "Ether 2:19–3:6. Obtaining Light").
+  touched the stones: Ether 3:6–16
+  brother of Jared see: Ether 3:6–16
+  brother of Jared saw: Ether 3:6–16

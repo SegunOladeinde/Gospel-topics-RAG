@@ -128,7 +128,8 @@ _VERSES = r"\d+(?:\s*[–-]\s*\d+)?(?:\s*,\s*\d+(?:\s*[–-]\s*\d+)?)*"
 _BOOK_PATTERN = "|".join(re.escape(b).replace(r"\ ", r"\s+") for b in _BOOK_NAMES)
 _REFERENCE = re.compile(
     rf"(?<![\w&])(?P<book>{_BOOK_PATTERN})\s+(?P<chapter>\d+)"
-    rf"(?:(?::\s*(?P<verses>{_VERSES}))|(?:\s*[–-]\s*(?P<chapter_end>\d+)(?![\d:])))?"
+    rf"(?:(?::\s*\d+\s*[–-]\s*(?P<to_chapter>\d+)\s*:\s*\d+)"  # "Ether 2:19–3:6": across chapters
+    rf"|(?::\s*(?P<verses>{_VERSES}))|(?:\s*[–-]\s*(?P<chapter_end>\d+)(?![\d:])))?"
 )
 # "sections 121, 122, and 123" in a passage that is about the Doctrine and Covenants;
 # lowercase and without a colon, so not a lesson's own "Section 1:" headings.
@@ -187,7 +188,10 @@ def find_references(text: str) -> list[Reference]:
         references.append(Reference(
             book=book,
             chapter=int(m.group("chapter")),
-            chapter_end=int(m.group("chapter_end")) if m.group("chapter_end") else None,
+            # A range across chapters counts as those chapters: it names no one verse,
+            # so it verifies a chapter ("Ether 3") but never a verse ("Ether 3:4").
+            chapter_end=int(m.group("chapter_end") or m.group("to_chapter")) if (
+                m.group("chapter_end") or m.group("to_chapter")) else None,
             verses=_verse_set(m.group("verses")) if m.group("verses") else None,
             text=m.group(0).rstrip(),
             start=m.start(),
