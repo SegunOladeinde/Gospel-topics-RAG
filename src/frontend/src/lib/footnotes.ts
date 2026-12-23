@@ -23,8 +23,9 @@ export interface Footnote {
 export interface Annotated {
   // The answer with each matched citation replaced by a link to "#fn-<letter>".
   markdown: string;
-  // Every source, lettered in the order the answer first cites it; sources it
-  // never cites come last.
+  // The sources the answer cites, lettered in the order it first cites them.
+  // Sources no sentence cites aren't listed; when it cites none of them (no
+  // citation matched), all are, so an answer is never left without sources.
   footnotes: Footnote[];
 }
 
@@ -131,9 +132,7 @@ export function annotate(text: string, sources: FootnoteSource[]): Annotated {
       })
     : text;
 
-  sources.forEach((_, index) => {
-    if (!order.includes(index)) order.push(index);
-  });
+  if (!order.length) sources.forEach((_, index) => order.push(index));
   const footnotes = order.map((index, position) => {
     const { collection, title } = splitLabel(sources[index].label);
     return { id: sources[index].id, letter: letterFor(position), collection, title, url: sources[index].url };
