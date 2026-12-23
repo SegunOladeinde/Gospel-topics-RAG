@@ -225,7 +225,7 @@ async def test_answers_mentioning_both_of_two_confusable_things_get_the_larger_c
                                               prepared, small, large)
     assert (len(small.calls), len(large.calls)) == (0, 1)
     assert final.escalated == ["the seer stone / the Urim and Thummim"]
-    assert "Claims checked with the larger model" in caplog.text
+    assert "Claim check: " in caplog.text and "(escalated: the answer mentions the seer stone" in caplog.text
 
     final = await backend.finalize_answer("Joseph used a seer stone.\nUSED: [1]", prepared, small, large)
     assert (len(small.calls), len(large.calls), final.escalated) == (1, 1, [])
@@ -250,12 +250,15 @@ async def test_interpretive_wording_is_taken_out_before_the_check():
         ("Emma married Joseph Smith in 1827.", "interpretive wording"), ("", "interpretive wording")]
 
 
-def test_no_larger_claim_check_model_unless_one_is_named(monkeypatch):
-    # Production uses gpt-4o-mini only.
+def test_escalation_is_gpt_4o_by_default_and_can_be_turned_off(monkeypatch):
     monkeypatch.delenv("CLAIM_ESCALATION_MODEL", raising=False)
-    assert backend.claim_escalation_model() is None
-    monkeypatch.setenv("CLAIM_ESCALATION_MODEL", "gpt-4o")
+    monkeypatch.delenv("CLAIM_ESCALATION_ENABLED", raising=False)
     assert backend.claim_escalation_model() == "gpt-4o"
+    monkeypatch.setenv("CLAIM_ESCALATION_MODEL", "gpt-4.1")
+    assert backend.claim_escalation_model() == "gpt-4.1"
+    monkeypatch.setenv("CLAIM_ESCALATION_ENABLED", "false")
+    assert backend.claim_escalation_model() is None
+    monkeypatch.setenv("CLAIM_ESCALATION_ENABLED", "true")
     monkeypatch.setenv("CLAIM_ESCALATION_MODEL", "off")
     assert backend.claim_escalation_model() is None
 

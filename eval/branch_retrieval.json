@@ -504,22 +504,22 @@
    "sources": [
     "topics_and_questions/joseph-smith",
     "topics_and_questions/joseph-smith-study-guide",
-    "topical_guide/joseph-smith",
-    "church_history_topics/joseph-smith-jr",
-    "church_history_topics/joseph-smith-jr--early-life",
     "topics_and_questions/relief-society",
+    "topical_guide/joseph-smith",
+    "topical_guide/smith",
     "topical_guide/smith-joseph",
-    "topical_guide/smith"
+    "church_history_topics/joseph-smith-jr",
+    "church_history_topics/joseph-smith-jr--early-life"
    ],
    "labels": [
     "Gospel Topics: Joseph Smith",
     "Gospel Topics: Joseph Smith (Study Guide)",
-    "Topical Guide: Joseph Smith",
-    "Church History Topics: Joseph Smith Jr.",
-    "Church History Topics: Joseph Smith Jr. — Early Life",
     "Gospel Topics: Relief Society",
+    "Topical Guide: Joseph Smith",
+    "Topical Guide: Smith",
     "Topical Guide: Smith, Joseph",
-    "Topical Guide: Smith"
+    "Church History Topics: Joseph Smith Jr.",
+    "Church History Topics: Joseph Smith Jr. — Early Life"
    ],
    "strict": [
     5,
@@ -679,28 +679,28 @@
   "followup-joseph-smith-saw": {
    "query": "What did Joseph Smith see?",
    "sources": [
-    "topics_and_questions/joseph-smith-study-guide",
-    "topics_and_questions/joseph-smith",
-    "church_history_topics/joseph-smiths-first-vision-accounts",
     "topics_and_questions/first-vision-accounts",
+    "topics_and_questions/joseph-smith-study-guide",
     "topics_and_questions/restoration-of-the-church",
     "topics_and_questions/relief-society",
+    "topics_and_questions/joseph-smith",
     "topical_guide/smith-joseph",
     "topical_guide/seer",
+    "topical_guide/smith",
     "institute_bom/chapter-7-2-nephi-1-3--2-nephi-3-6-9-a-choice-seer",
-    "topical_guide/smith"
+    "church_history_topics/joseph-smiths-first-vision-accounts"
    ],
    "labels": [
-    "Gospel Topics: Joseph Smith (Study Guide)",
-    "Gospel Topics: Joseph Smith",
-    "Church History Topics: Joseph Smith’s First Vision Accounts",
     "Gospel Topics: Multiple Accounts of the First Vision",
+    "Gospel Topics: Joseph Smith (Study Guide)",
     "Gospel Topics: Restoration of the Church",
     "Gospel Topics: Relief Society",
+    "Gospel Topics: Joseph Smith",
     "Topical Guide: Smith, Joseph",
     "Topical Guide: Seer",
+    "Topical Guide: Smith",
     "Institute Manual (Book of Mormon): 2 Nephi 3:6–9. “A Choice Seer”",
-    "Topical Guide: Smith"
+    "Church History Topics: Joseph Smith’s First Vision Accounts"
    ],
    "strict": [
     5,
@@ -1019,19 +1019,19 @@
   "followup-liberty-jail-lessons": {
    "query": "What did the Lord teach Joseph Smith while he was at Liberty Jail?",
    "sources": [
+    "church_history_topics/liberty-jail",
     "topics_and_questions/joseph-smith-study-guide",
     "topics_and_questions/joseph-smith",
-    "topics_and_questions/joseph-smiths-character",
-    "church_history_topics/liberty-jail",
     "topics_and_questions/mormonism",
+    "topics_and_questions/joseph-smiths-character",
     "topics_and_questions/relief-society"
    ],
    "labels": [
+    "Church History Topics: Liberty Jail",
     "Gospel Topics: Joseph Smith (Study Guide)",
     "Gospel Topics: Joseph Smith",
-    "Gospel Topics: Joseph Smith’s Character",
-    "Church History Topics: Liberty Jail",
     "Gospel Topics: Mormonism",
+    "Gospel Topics: Joseph Smith’s Character",
     "Gospel Topics: Relief Society"
    ],
    "strict": [
