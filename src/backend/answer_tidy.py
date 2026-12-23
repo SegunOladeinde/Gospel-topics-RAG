@@ -48,11 +48,12 @@ def filler_config(path: Path = FILLER_FILE) -> dict[str, tuple[str, ...]]:
         logger.warning("Couldn't read %s; no interpretive wording is removed.", path, exc_info=True)
         raw = {}
     return {key: tuple(" ".join(str(p).lower().split()) for p in raw.get(key) or ())
-            for key in ("starts", "contains", "tails", "connectors")}
+            for key in ("starts", "contains", "tails", "connectors", "openers")}
 
 
 def phrase_pattern(phrase: str) -> str:
-    return re.escape(phrase).replace(r"\ ", r"\s+")
+    # Any run of spaces; a straight or curly apostrophe ("it's", "it’s").
+    return re.sub(r"['’]", "['’]", re.escape(phrase).replace(r"\ ", r"\s+"))
 
 
 @lru_cache(maxsize=1)

@@ -50,7 +50,33 @@ describe("annotate", () => {
   it("letters sources in the order they're first cited", () => {
     const { markdown, footnotes } = annotate("One (Topical Guide, Finger). Two (Institute Manual, Ether 1:34–35).", JARED);
     assert.equal(markdown, "One[a](#fn-a). Two[b](#fn-b).");
-    assert.deepEqual(footnotes.map((f) => f.id), ["topical_guide/finger", "institute_bom/ether-1--34", "institute_bom/ether-1--33"]);
+    // The source no sentence cites (Ether 1:33–38) isn't listed.
+    assert.deepEqual(footnotes.map((f) => f.id), ["topical_guide/finger", "institute_bom/ether-1--34"]);
+  });
+
+  it("lists every source when no citation names one", () => {
+    const { footnotes } = annotate("An answer with no source names in it.", JARED);
+    assert.deepEqual(footnotes.map((f) => f.letter), ["a", "b", "c"]);
+  });
+
+  it("lists only the cited sources of the live coffee and tea answer", () => {
+    // The admin answer to "Does the Word of Wisdom forbid coffee and tea?"
+    // (2026-12-23): two Church History Topics sources came back that no
+    // sentence cites, and were listed as footnotes c and d.
+    const sources = [
+      { id: "topics_and_questions/word-of-wisdom", label: "Gospel Topics: Word of Wisdom", url: null },
+      { id: "topics_and_questions/word-of-wisdom-study-guide", label: "Gospel Topics: Word of Wisdom (Study Guide)", url: null },
+      { id: "church_history_topics/word-of-wisdom-dc-89--context-for-the-revelation", label: "Church History Topics: Word of Wisdom (D&C 89) — Context for the Revelation", url: null },
+      { id: "church_history_topics/word-of-wisdom-dc-89--word-of-wisdom-observance", label: "Church History Topics: Word of Wisdom (D&C 89) — Word of Wisdom Observance", url: null },
+    ];
+    const answer =
+      "The Word of Wisdom teaches that coffee and tea are harmful substances to be avoided. This is part of the revelation given to the Prophet Joseph Smith, which is now recorded in Doctrine and Covenants 89. The Lord specifically prohibits alcoholic drinks, tobacco, tea, and coffee as part of this health law (Gospel Topics: Word of Wisdom).\n\n" +
+      "Additionally, the Word of Wisdom encourages the consumption of wholesome foods such as grains, fruits, and herbs, while advising that the flesh of animals should be used sparingly (Gospel Topics: Word of Wisdom).\n\n" +
+      "It's important to remember that the Lord's servants have taught that obeying the Word of Wisdom is essential for receiving the full blessings of the restored gospel, including participation in baptism, missionary service, and temple ordinances (Gospel Topics: Word of Wisdom (Study Guide)).";
+    const { markdown, footnotes } = annotate(answer, sources);
+    assert.deepEqual(footnotes.map((f) => [f.letter, f.title]), [["a", "Word of Wisdom"], ["b", "Word of Wisdom (Study Guide)"]]);
+    assert.equal((markdown.match(/\[a\]\(#fn-a\)/g) || []).length, 2);
+    assert.match(markdown, /temple ordinances\[b\]\(#fn-b\)\.$/);
   });
 
   it("reuses a letter when a source is cited again", () => {
