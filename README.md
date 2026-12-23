@@ -17,6 +17,14 @@ Ask a gospel question and get a short answer drawn only from Church study source
   </tr>
 </table>
 
+## In plain words
+
+- **What it does:** you ask a gospel question and get a short answer, with a footnote on each statement that opens the Church source it came from.
+- **Why you can trust it:** it uses only Church study sources, checks every answer against them before you see it, and says "I couldn't find this" instead of guessing.
+- **How well it works:** in testing, about 95 of every 100 statements were backed by a source, and every scripture reference is checked.
+- **What it costs:** it's free to use, and the running cost has a fixed limit of $3 a month. When the limit is reached, it still finds the matching passages for free.
+- **My role:** I planned it, tested it, caught and fixed accuracy problems and made the decisions, using AI coding tools to build it.
+
 ## The problem
 
 General AI chatbots answer religious questions fluently and often wrongly: they blend sources, invent quotations and cite verses that don't say what they claim. For someone studying the gospel, a confident wrong answer is worse than none.
@@ -38,6 +46,8 @@ From the latest end-to-end evaluation (`eval/quality_v3.json`, 53 questions, rea
 | When the cap or a user's limit is reached | free passage search, with no AI cost |
 | Server memory | **about 165 MB** (512 MB instance) |
 
+*Faithfulness* is how many of the answer's statements are backed by the passages it was given. A *judge* is a second AI model that does that checking, statement by statement.
+
 ## How it works
 
 ```mermaid
@@ -51,21 +61,40 @@ flowchart LR
     R -->|"spend, limits, chats"| P
 ```
 
+**What the diagram means.** You type a question on the website. The website passes it to the app's server, with a private key so that only the website can use it. The server looks up the most relevant Church passages in two ways: by meaning, in the database, and by exact words, in a keyword index it keeps in memory. It then asks an AI model to answer using only those passages, and a second check makes sure every sentence matches a passage before you see it. Your sign-in is handled by Google, and the server records every cost so it never overspends.
+
+*The rest of this section is for technical readers; the "In short" lines give the plain version.*
+
 The browser only talks to Vercel. The Next.js API routes forward each question to Render server-side, add the shared API key and the signed-in user's role, and stream the answer back. The key never reaches the browser.
 
-**1. Retrieval.** A small router first decides whether the message is small talk, a follow-up or a new topic, and rewrites follow-ups ("What did he see?") into full questions. Then two searches run together:
+**1. Retrieval.**
+*In short: the app finds the Church passages that best match your question.*
+
+A small router first decides whether the message is small talk, a follow-up or a new topic, and rewrites follow-ups ("What did he see?") into full questions. Then two searches run together:
 - semantic search with pgvector over passage embeddings (`text-embedding-3-small`);
 - keyword search with BM25.
 
 The main reference collections and the study manuals are searched separately, so the manuals can't crowd out the older sources. A study section is added when it is close to the question. A question that names a verse ("Alma 32"), or a name that stands for one ("Moroni's promise"), puts sections about that passage first. Passages titled with the question's whole name ("Liberty Jail") rank above titles that only share one word of it ("Liberty").
 
-**2. Grounded answer.** `gpt-4o-mini` writes a short answer from the retrieved passages only, citing a source after each statement, and declines when they don't cover the question. Summing-up and interpretive filler ("This suggests…", "In summary…") is removed by rules kept in a config file. A sentence with a citation is never deleted, only trimmed or flagged.
+**2. Grounded answer.**
+*In short: the AI writes a short answer using only those passages, with a source after each statement.*
 
-**3. Claim check.** A second call reads each sentence against the passages: supported, not needed, or unsupported. Unsupported sentences are rewritten to what the passages say, or removed. Answers that mention both of two things people often confuse (the brother of Jared's 16 stones and the interpreters; the seer stone and the Urim and Thummim) are checked by `gpt-4o` instead, about 1 answer in 9.
+`gpt-4o-mini` writes a short answer from the retrieved passages only, citing a source after each statement, and declines when they don't cover the question. Summing-up and interpretive filler ("This suggests…", "In summary…") is removed by rules kept in a config file. A sentence with a citation is never deleted, only trimmed or flagged.
 
-**4. Verse check.** Every scripture reference is checked in code, without AI. The verse must be named in a shown passage next to words from the sentence it supports. Otherwise it is corrected to the verse the passage gives, narrowed to the chapter, or removed. A range such as "Ether 2:19–3:6" in a section title confirms the chapter, never a single verse.
+**3. Claim check.**
+*In short: a second AI pass checks each sentence against the passages and fixes or removes any it can't back up.*
 
-**5. Budget guard.** Every OpenAI call is priced and logged. Before a question is answered, the day's and month's spend are checked against their caps. Guests get 1 AI answer and signed-in users 7 a day. Past any limit, the question gets a passage search instead: the matching passages, with links, at no AI cost.
+A second call reads each sentence against the passages: supported, not needed, or unsupported. Unsupported sentences are rewritten to what the passages say, or removed. Answers that mention both of two things people often confuse (the brother of Jared's 16 stones and the interpreters; the seer stone and the Urim and Thummim) are checked by `gpt-4o` instead, about 1 answer in 9.
+
+**4. Verse check.**
+*In short: every scripture reference is checked by the code itself, so a wrong verse number doesn't get through.*
+
+Every scripture reference is checked in code, without AI. The verse must be named in a shown passage next to words from the sentence it supports. Otherwise it is corrected to the verse the passage gives, narrowed to the chapter, or removed. A range such as "Ether 2:19–3:6" in a section title confirms the chapter, never a single verse.
+
+**5. Budget guard.**
+*In short: the app tracks what every answer costs and switches to free passage search before it goes over its limit.*
+
+Every OpenAI call is priced and logged. Before a question is answered, the day's and month's spend are checked against their caps. Guests get 1 AI answer and signed-in users 7 a day. Past any limit, the question gets a passage search instead: the matching passages, with links, at no AI cost.
 
 ## Engineering decisions and trade-offs
 
@@ -75,7 +104,7 @@ The main reference collections and the study manuals are searched separately, so
 - **Separate searches for old and new collections.** One shared search let the 4,971 manual passages displace better sources on 16 of 27 existing questions. Searching the groups separately and adding at most 2 study sections fixed that.
 - **Rules in code where code is reliable.** Verse checking, filler removal and sentence tidying are deterministic and unit-tested. AI is used for what code can't judge: whether a sentence is supported.
 - **Evals before every merge.** Retrieval changes run a free retrieval eval (no question may get worse). Answer changes run a paid end-to-end eval capped per run; the cap is checked before every call. A change that makes any question worse is fixed or explained before it ships.
-- **Known limits written down.** Where the data falls short, the issue is recorded rather than hidden (see [KNOWN_ISSUES.md](KNOWN_ISSUES.md)).
+- **Known limits written down.** Where the data falls short, the issue is recorded rather than hidden (see [KNOWN_ISSUES.md](https://github.com/SegunOladeinde/Gospel-topics-RAG/blob/main/KNOWN_ISSUES.md)).
 
 ## Quality and testing
 
@@ -84,7 +113,7 @@ The main reference collections and the study manuals are searched separately, so
   - `scripts/eval_collections.py` runs the 53 questions in `tests/eval/questions.json`. It checks retrieval relevance, faithfulness, verified references, declines and cost, and compares the result with the main branch.
   - `scripts/eval_phrases.py` shows passage search before and after a ranking change.
   - Results are committed under `eval/`.
-- **Known issues:** [KNOWN_ISSUES.md](KNOWN_ISSUES.md). For example, "What did the brother of Jared see?" misses Ether 3:6, because the scripture text itself isn't ingested yet.
+- **Known issues:** [KNOWN_ISSUES.md](https://github.com/SegunOladeinde/Gospel-topics-RAG/blob/main/KNOWN_ISSUES.md). For example, "What did the brother of Jared see?" misses Ether 3:6, because the scripture text itself isn't ingested yet.
 
 ## Tech stack
 
@@ -119,4 +148,4 @@ uv run ruff check . && uv run pytest
 cd src/frontend && npm run lint && npm test
 ```
 
-Create a `.env` in the repository root (never commit it). The environment variables for the backend and the frontend are listed in [docs/OPERATIONS.md](docs/OPERATIONS.md#backend-on-render), with database setup, ingestion and deployment.
+Create a `.env` in the repository root (never commit it). The environment variables for the backend and the frontend are listed in [docs/OPERATIONS.md](https://github.com/SegunOladeinde/Gospel-topics-RAG/blob/main/docs/OPERATIONS.md#backend-on-render), with database setup, ingestion and deployment.
