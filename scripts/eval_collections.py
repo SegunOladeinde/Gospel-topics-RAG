@@ -296,6 +296,33 @@ JUDGE_TIMEOUT_SECONDS = 60.0
 JUDGE_CONCURRENCY = 6
 
 
+# Judgments from earlier runs (--judged), by judge model and answer: an answer
+# with the same text and shown sources is not judged (or paid for) again.
+JUDGED: dict[tuple[str, str, tuple[str, ...]], dict] = {}
+
+
+def judged_key(model: str, a: dict) -> tuple[str, str, tuple[str, ...]]:
+    return model, a["answer"], tuple(sorted(a["shown_sources"]))
+
+
+def load_judged(path: Path) -> int:
+    """Remember the judgments in an earlier --faithfulness-compare run, for its own answers."""
+    run = json.loads(path.read_text(encoding="utf-8"))
+    count = 0
+    grounding = run.get("grounding", {}).get("faithfulness", {})
+    for qid, r in grounding.get("per_question", {}).get("after", {}).items():
+        if qid in run["answers"] and r.get("checked"):
+            JUDGED[judged_key(grounding["judge"], run["answers"][qid])] = r
+            count += 1
+    hard = run.get("hard_questions", {})
+    for qid, r in hard.get("per_question", {}).items():
+        if qid in run["answers"] and r.get("checked"):
+            JUDGED[judged_key(hard["judge"], run["answers"][qid])] = {k: r[k] for k in (
+                "supported", "unsupported", "checked", "unsupported_sentences")}
+            count += 1
+    return count
+
+
 async def faithfulness(answers: dict, judge) -> dict:
     """Per answer: claims the judge finds supported by the shown sources' passages."""
     from unittest.mock import patch
@@ -303,8 +330,11 @@ async def faithfulness(answers: dict, judge) -> dict:
     from src.backend.claims import check_claims
 
     limit = asyncio.Semaphore(JUDGE_CONCURRENCY)
+    model = getattr(judge, "model_name", None) or getattr(judge, "model", "")
 
     async def one(qid, a):
+        if (known := JUDGED.get(judged_key(model, a))) is not None:
+            return qid, known
         # Labelled like the app's own check, so "Gospel Topics explains..." can be judged too.
         shown_passages = [f"{p.get('label') or source_link(p['source']).label}\n{p['content']}"
                           for p in a["passages"] if p["source"] in a["shown_sources"]]
@@ -499,6 +529,8 @@ async def main() -> None:
                         help=f"judge for the hardest questions (default {HARD_JUDGE_MODEL})")
     parser.add_argument("--max-usd", type=float, default=DEFAULT_MAX_USD,
                         help=f"stop answering once this much is spent (default {DEFAULT_MAX_USD})")
+    parser.add_argument("--judged", type=Path, action="append", default=[],
+                        help="an earlier --faithfulness-compare run whose judgments are reused for identical answers")
     parser.add_argument("--human-review", type=Path, help="write 20 answers and their sources to this markdown file")
     parser.add_argument("--accuracy-compare", type=Path,
                         help="an earlier --answers run: compare shown-source relevance and verified references")
@@ -515,6 +547,8 @@ async def main() -> None:
     else:
         print("ai_cost_logs doesn't exist yet: eval spend is kept in the output file only")
     costs.set_spending("eval")
+    for path in args.judged:
+        print(f"reusing {load_judged(path)} judgments from {path}")
 
     items = json.loads(QUESTIONS.read_text(encoding="utf-8"))
     searched = [i for i in items if i.get("relevant")]

@@ -203,10 +203,10 @@ def claim_check_model() -> str:
 
 
 # Answers that mention both of two easily confused things (data/confusable_pairs.yaml)
-# have their claims checked by this larger model instead: a few percent of
-# answers. CLAIM_ESCALATION_MODEL overrides it; "off" checks every answer
-# with the claim-check model.
-DEFAULT_CLAIM_ESCALATION_MODEL = "gpt-4o"
+# can have their claims checked by a larger model instead: CLAIM_ESCALATION_MODEL
+# names it (e.g. "gpt-4o"). Off by default, so production only ever uses
+# gpt-4o-mini: those answers' check is told which pair to watch instead.
+DEFAULT_CLAIM_ESCALATION_MODEL = "off"
 ESCALATED_CHECK_TIMEOUT_SECONDS = 20.0
 
 
@@ -1513,15 +1513,18 @@ async def finalize_answer(raw: str, prepared: PreparedAnswer, claim_model, escal
     text, removals = remove_interpretation(check.answer)
     corrections = check.corrections + [Correction(r.original, r.replacement, "interpretive wording")
                                        for r in removals]
-    pairs = confusable_pairs_in(text) if escalation_model is not None else []
+    pairs = confusable_pairs_in(text)
+    escalate = bool(pairs) and escalation_model is not None
     if pairs:
-        logger.info("Claims checked with the larger model: the answer mentions %s.", "; ".join(pairs))
-    claims = await check_claims(text, labelled, escalation_model if pairs else claim_model,
+        logger.info("Claims checked %s: the answer mentions %s.",
+                    "with the larger model" if escalate else "watching the link", "; ".join(pairs))
+    claims = await check_claims(text, labelled, escalation_model if escalate else claim_model,
                                 suggestion=links[0].label if links else None,
-                                timeout=ESCALATED_CHECK_TIMEOUT_SECONDS if pairs else None)
+                                timeout=ESCALATED_CHECK_TIMEOUT_SECONDS if escalate else None,
+                                watch=pairs)
     if claims.declined:
-        return FinalAnswer(claims.answer, [], [], corrections, claims, pairs)
-    return FinalAnswer(claims.answer, sources, links, corrections, claims, pairs)
+        return FinalAnswer(claims.answer, [], [], corrections, claims, pairs if escalate else [])
+    return FinalAnswer(claims.answer, sources, links, corrections, claims, pairs if escalate else [])
 
 
 def admit_question(payload: QueryRequest, caller: Caller, db) -> SearchNotice | None:

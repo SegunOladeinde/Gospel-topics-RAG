@@ -25,9 +25,12 @@ from sqlalchemy import text
 
 from src.backend.retrieval.hybrid import reciprocal_rank_fusion
 from src.backend.retrieval.keyword import full_text_query
+from src.backend.retrieval.phrases import phrase_score, topic_phrases
 from src.backend.retrieval.references import (
-    find_references,
+    named_references,
+    query_references,
     rank_by_reference,
+    reference_fit,
     reference_score,
 )
 from src.backend.retrieval.sparse_bm25 import SparseBm25
@@ -435,6 +438,20 @@ class PgvectorBm25Retriever:
         similarity = {r["chunk_id"]: r["similarity"] for r in rows}
         return semantic, keyword_docs, similarity
 
+    async def keyword_pool(self, query: str, embedding: list[float], k: int) -> list[Document]:
+        """The top k keyword hits as passages, for looking past the usual top-k
+        (GroupedRetriever: sections about a passage a name stands for)."""
+        keyword = self.keyword
+        ids = await keyword.ainvoke_ids(query, k) if keyword else []
+        if not ids:
+            return []
+        if self.collections:
+            rows = await self.transport.match(embedding, self.k, ids, collections=self.collections)
+        else:
+            rows = await self.transport.match(embedding, self.k, ids)
+        by_id = {r["chunk_id"]: r for r in rows}
+        return [_document(by_id[i]) for i in ids if i in by_id]
+
     async def ainvoke(self, query: str, embedding: list[float] | None = None) -> list[Document]:
         semantic, keyword_docs, similarity = await self.search(query, embedding)
         return rank_by_reference(
@@ -450,6 +467,15 @@ class PgvectorBm25Retriever:
         index = self._index
         total = index.size if index else 0
         return {"vector": total, "keyword": total}
+
+
+def _section(document: Document) -> tuple:
+    return document.metadata.get("source"), document.metadata.get("topic"), document.metadata.get("title")
+
+
+# How many keyword hits are looked through for the sections about a passage
+# that a name in the question stands for (GroupedRetriever).
+NAMED_POOL = 30
 
 
 class GroupedRetriever:
@@ -499,8 +525,15 @@ class GroupedRetriever:
 
     async def ainvoke(self, query: str) -> list[Document]:
         embedding = await self.embeddings.aembed_query(query)
-        core, (semantic, keyword, similarity) = await asyncio.gather(
-            self.core.ainvoke_scored(query, embedding), self.added.search(query, embedding)
+        # A name that stands for a passage ("16 stones" -> Ether 3:1–6,
+        # data/query_phrases.yaml): its sections may rank below the usual
+        # keyword top-k ("stones" is everywhere in the seer stone pages), so a
+        # deeper keyword pool is searched for them, with the reference's words.
+        named = named_references(query)
+        core, (semantic, keyword, similarity), pool = await asyncio.gather(
+            self.core.ainvoke_scored(query, embedding), self.added.search(query, embedding),
+            self.added.keyword_pool(" ".join([query, *named]), embedding, NAMED_POOL) if named
+            else asyncio.sleep(0, result=[]),
         )
         added = fuse_with_cutoff(semantic, keyword, similarity, self.added.weights, self.added.min_similarity)
         best_core = max((s for _, s in core), default=0.0)
@@ -511,13 +544,27 @@ class GroupedRetriever:
         if weak_core and self.weak_core_floor is not None:
             floor = min(floor, self.weak_core_floor)  # only ever lowered
         extra = [doc for doc in added if similarity.get(doc.metadata["chunk_id"], 0.0) >= floor]
-        if wanted := find_references(query):
+        wanted, phrases = query_references(query), topic_phrases(query)
+        if wanted or phrases:
             # A section whose title or Scriptures line names the question's
-            # reference is about it, however its wording compares.
-            # Keyword hits too: the reference's own words find it even when
-            # its similarity is below the keyword cutoff.
+            # reference is about it, however its wording compares. So is one
+            # whose title has the whole name a question asks only about
+            # ("Who was the brother of Jared?": "Ether 1:34–35. The Brother of
+            # Jared’s Name"): one such passage, only when nothing found has
+            # the name in its title already. Keyword hits too: the reference's
+            # or name's own words find it even below the keyword cutoff.
             candidates = added + [doc for doc in keyword if doc not in added]
+            candidates += [doc for doc in pool if doc not in candidates]
             about = [doc for doc in candidates if reference_score(doc, wanted) >= 2]
+            # They compete for max_added places: the closest in size to what was
+            # asked first, one passage per section (a section's chunks share its title).
+            # Fit in steps of 100 (half a chapter): a verse or two apart is a tie, kept in similarity order.
+            about.sort(key=lambda doc: (-reference_score(doc, wanted), reference_fit(doc, wanted) // 100))
+            sections: set = set()
+            about = [doc for doc in about if _section(doc) not in sections and not sections.add(_section(doc))]
+            found = [doc for doc, _ in core] + about + extra
+            if phrases and not any(phrase_score(doc, phrases) == 2 for doc in found):
+                about += [doc for doc in candidates if doc not in about and phrase_score(doc, phrases) == 2][:1]
             extra = about + [doc for doc in extra if doc not in about]
         extra = extra[: self.max_added]
         if weak_core and self.weak_core_keyword_min_similarity is not None:

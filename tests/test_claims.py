@@ -229,9 +229,12 @@ async def test_answers_mentioning_both_of_two_confusable_things_get_the_larger_c
 
     final = await backend.finalize_answer("Joseph used a seer stone.\nUSED: [1]", prepared, small, large)
     assert (len(small.calls), len(large.calls), final.escalated) == (1, 1, [])
-    # Without a larger model, every answer gets the claim-check model.
-    await backend.finalize_answer("The seer stone was the Urim and Thummim.\nUSED: [1]", prepared, small, None)
-    assert len(small.calls) == 2
+    # Without a larger model (the default), every answer gets the claim-check
+    # model, told which pair to watch when it mentions both sides of one.
+    final = await backend.finalize_answer("The seer stone was the Urim and Thummim.\nUSED: [1]", prepared, small, None)
+    assert len(small.calls) == 2 and final.escalated == []
+    assert "often confused: the seer stone / the Urim and Thummim" in small.calls[1][1][1]
+    assert "often confused" not in small.calls[0][1][1]
 
 
 @pytest.mark.anyio
@@ -247,8 +250,63 @@ async def test_interpretive_wording_is_taken_out_before_the_check():
         ("Emma married Joseph Smith in 1827.", "interpretive wording"), ("", "interpretive wording")]
 
 
-def test_claim_escalation_model_defaults_to_gpt_4o_and_can_be_turned_off(monkeypatch):
+def test_no_larger_claim_check_model_unless_one_is_named(monkeypatch):
+    # Production uses gpt-4o-mini only.
     monkeypatch.delenv("CLAIM_ESCALATION_MODEL", raising=False)
+    assert backend.claim_escalation_model() is None
+    monkeypatch.setenv("CLAIM_ESCALATION_MODEL", "gpt-4o")
     assert backend.claim_escalation_model() == "gpt-4o"
     monkeypatch.setenv("CLAIM_ESCALATION_MODEL", "off")
     assert backend.claim_escalation_model() is None
+
+
+# The coffee/tea answer from the last eval (eval/branch_final.json, wow-coffee-tea):
+# the check's fix for sentence 3 dropped "Additionally," and came back in
+# lowercase without its source, so the answer read "...(Gospel Topics: Word of
+# Wisdom). the Word of Wisdom encourages ...".
+COFFEE_TEA = (
+    "The Word of Wisdom teaches that coffee and tea are substances to be avoided. Specifically, it states that "
+    "the Lord revealed certain harmful substances, including tea and coffee, which are not good for the human "
+    "body (Gospel Topics: Word of Wisdom). Additionally, the Word of Wisdom encourages the use of wisdom and "
+    "prayerful judgment in making choices that affect our health, which includes refraining from these drinks "
+    "(Gospel Topics: Word of Wisdom (Study Guide))."
+)
+
+
+@pytest.mark.anyio
+async def test_a_rewrite_starts_a_proper_sentence_and_keeps_its_source():
+    fix = ("the Word of Wisdom encourages the use of wisdom and prayerful judgment in making choices that "
+           "affect our health.")
+    checker = FakeChecker(verdicts((1, "S", ""), (2, "S", ""), (3, "U", fix)))
+    result = await check_claims(COFFEE_TEA, PASSAGES, checker)
+    assert result.answer == (
+        "The Word of Wisdom teaches that coffee and tea are substances to be avoided. Specifically, it states that "
+        "the Lord revealed certain harmful substances, including tea and coffee, which are not good for the human "
+        "body (Gospel Topics: Word of Wisdom). The Word of Wisdom encourages the use of wisdom and prayerful "
+        "judgment in making choices that affect our health (Gospel Topics: Word of Wisdom (Study Guide))."
+    )
+    assert ". the " not in result.answer
+
+
+@pytest.mark.anyio
+async def test_a_rewrite_without_a_full_stop_doesnt_run_into_the_next_sentence():
+    answer = "Emma married Joseph in 1827. She led the Relief Society, which changed everything. It met in Nauvoo."
+    checker = FakeChecker(verdicts((1, "S", ""), (2, "U", "she was the first president of the Relief Society"),
+                                   (3, "S", "")))
+    result = await check_claims(answer, PASSAGES, checker)
+    assert result.answer == ("Emma married Joseph in 1827. She was the first president of the Relief Society. "
+                             "It met in Nauvoo.")
+
+
+@pytest.mark.anyio
+async def test_no_additionally_is_left_pointing_at_a_removed_sentence():
+    answer = ("Emma married Joseph in 1827. She was born in Pennsylvania.\n\n"
+              "She was the first Relief Society president. Additionally, she compiled a hymnbook.")
+    checker = FakeChecker(verdicts((1, "S", ""), (2, "S", ""), (3, "U", ""), (4, "S", "")))
+    result = await check_claims(answer, PASSAGES, checker)
+    assert result.answer == ("Emma married Joseph in 1827. She was born in Pennsylvania.\n\n"
+                             "She compiled a hymnbook.")
+    # An "Additionally," after a kept sentence is fine where it is.
+    kept = await check_claims(answer, PASSAGES, FakeChecker(verdicts((1, "S", ""), (2, "U", ""), (3, "S", ""),
+                                                                    (4, "S", ""))))
+    assert kept.answer.endswith("She was the first Relief Society president. Additionally, she compiled a hymnbook.")

@@ -82,3 +82,15 @@ def test_excerpts_keep_list_entries_and_heading_only_passages():
     assert excerpt(guide) == "I know thy abode , 2 Kgs. 19:27 ."
     assert excerpt("Daily service\nSource: https://example.org\n\nDaily service") == "Daily service Daily service"
     assert excerpt("Said he, “Come and see.”\n\nShort line") == "Said he, “Come and see.”"
+
+
+def test_a_range_across_chapters_counts_as_those_chapters():
+    from src.backend.retrieval.references import reference_fit
+    assert find_references("Ether 2:19–3:6. Obtaining Light") == [Reference("Ether", (2, 3))]
+    wanted = [Reference("Ether", (3, 3), (1, 6))]
+    close, chapters = doc("", "Ether 3:1–5. “Behold, O Lord, Thou Canst Do This”"), doc("", "Chapter 50: Ether 1–5 — Suggested Assignments")
+    assert reference_fit(close, wanted) < reference_fit(chapters, wanted)
+    # For a whole chapter, the chapter's own section fits better than one verse.
+    alma = [Reference("Alma", (32, 32))]
+    assert reference_fit(doc("", "Alma 32. Having Faith in the Word of God"), alma) < reference_fit(
+        doc("", "Alma 32:21. Faith and Hope"), alma)
