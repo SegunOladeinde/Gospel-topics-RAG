@@ -2,7 +2,7 @@
 
 Ask a gospel question and get a short answer drawn only from Church study sources, with a footnote on every statement pointing to the passage it came from.
 
-**Live:** [gospel-topics-rag.vercel.app](https://gospel-topics-rag.vercel.app)
+**Live:** [gospel-study-companion.pages.dev](https://gospel-study-companion.pages.dev) (alternative: [gospel-topics-rag.vercel.app](https://gospel-topics-rag.vercel.app))
 
 <table>
   <tr>
