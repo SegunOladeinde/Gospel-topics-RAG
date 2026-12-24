@@ -84,6 +84,26 @@ def test_excerpts_keep_list_entries_and_heading_only_passages():
     assert excerpt("Said he, “Come and see.”\n\nShort line") == "Said he, “Come and see.”"
 
 
+def test_excerpts_drop_footnote_numbers_but_keep_numbered_books():
+    # Live passage (Church History Topics, "Faith in Jesus Christ"): the 1 and 2 are footnote markers.
+    live = ("Faith\n\nPaul wrote that “faith is the substance [assurance] of things hoped for, the evidence of things"
+            " not seen.” 1 Alma made a similar statement: “If ye have faith ye hope for things which are not seen,"
+            " which are true.” 2 ")
+    assert excerpt(live) == (
+        "Paul wrote that “faith is the substance [assurance] of things hoped for, the evidence of things not seen.”"
+        " Alma made a similar statement: “If ye have faith ye hope for things which are not seen, which are true.”")
+    assert excerpt("Charity suffereth long, and is kind; it beareth all things, endureth all things.” 3") == (
+        "Charity suffereth long, and is kind; it beareth all things, endureth all things.”")
+    assert excerpt("He was called a prophet.” 3 John the Baptist was foreordained.") == (
+        "He was called a prophet.” John the Baptist was foreordained.")
+    assert excerpt("God is love. 1 John 4:8 teaches it.") == "God is love. 1 John 4:8 teaches it."
+    assert excerpt("Men are that they might have joy. 2 Ne. 2:25 says so.") == (
+        "Men are that they might have joy. 2 Ne. 2:25 says so.")
+    assert excerpt("Holy ground, Ex. 3:5 . 1 Kgs. 8:10 .") == "Holy ground, Ex. 3:5 . 1 Kgs. 8:10 ."
+    assert excerpt("Emma was 21 years old. In 1842 she led the Relief Society.") == (
+        "Emma was 21 years old. In 1842 she led the Relief Society.")
+
+
 def test_a_range_across_chapters_counts_as_those_chapters():
     from src.backend.retrieval.references import reference_fit
     assert find_references("Ether 2:19–3:6. Obtaining Light") == [Reference("Ether", (2, 3))]

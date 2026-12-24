@@ -1592,6 +1592,17 @@ def is_heading(paragraph: str) -> bool:
     return "\n" not in text and len(text) <= HEADING_MAX_CHARS and not _ENDS_LIKE_A_SENTENCE.search(text)
 
 
+# A footnote number left in a passage's text after a sentence ends: "…things
+# not seen.” 1 Alma made…" or "…endureth all things.” 3" at the end. A number
+# that starts a scripture reference ("1 John 4:8", "2 Ne. 2:25") is kept: the
+# word after it is followed by a chapter number.
+_FOOTNOTE_NUMBER = re.compile(r"([.?!][”\"’]?)\s?\d{1,3}(?=\s+[A-Z“\"](?!\S*\s+\d)|\s*$)")
+
+
+def strip_footnote_numbers(text: str) -> str:
+    return _FOOTNOTE_NUMBER.sub(r"\1", text).rstrip()
+
+
 def excerpt(passage: str, limit: int = EXCERPT_CHARS) -> str:
     """The start of a passage's text, without its title, headings and
     Source/Scriptures lines (they'd run into the first sentence: "Living by
@@ -1600,7 +1611,7 @@ def excerpt(passage: str, limit: int = EXCERPT_CHARS) -> str:
              if not line.lstrip().startswith(("#", "Scriptures:", "Source:"))]
     paragraphs = [p for p in re.split(r"\n\s*\n", "\n".join(lines)) if p.strip()]
     body = [p for p in paragraphs if not is_heading(p)] or paragraphs  # a heading-only passage keeps its text
-    flat = " ".join(" ".join(body).split())
+    flat = strip_footnote_numbers(" ".join(" ".join(body).split()))
     if len(flat) <= limit:
         return flat
     return flat[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "…"
