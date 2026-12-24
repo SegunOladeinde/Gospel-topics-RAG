@@ -1,6 +1,6 @@
 """BM25 keyword search for pgvector_bm25 in a few compact arrays.
 
-The FAISS backend's KeywordSearch wraps a rank_bm25 BM25Okapi: a dict of
+A rank_bm25 BM25Okapi (wrapped by keyword.KeywordSearch) holds a dict of
 term frequencies per passage, a dict of IDFs and one pair of numpy arrays per
 term, plus every passage's text and metadata. For 10,160 passages that was
 about 120 MB of RAM, and a rebuild briefly needed twice that.
@@ -94,7 +94,7 @@ class SparseBm25:
 
     @classmethod
     def build(cls, passages: Iterable[tuple[int, str]], **options) -> "SparseBm25":
-        """Index (chunk id, text) pairs, tokenised with str.split() like the FAISS BM25 file."""
+        """Index (chunk id, text) pairs, tokenised with str.split() like the original BM25 index."""
         term_ids: dict[str, int] = {}  # in order of first appearance, like BM25Okapi's
         doc_freq = array("q")
         chunk_ids, starts, doc_len = array("q"), array("q", [0]), array("q")

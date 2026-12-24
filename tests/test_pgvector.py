@@ -146,13 +146,19 @@ def test_history_stores_links_and_reads_old_id_only_rows():
 
 def test_unknown_backend_is_refused(monkeypatch):
     monkeypatch.setenv("RETRIEVER_BACKEND", "elastic")
-    with pytest.raises(RuntimeError, match="faiss, pgvector"):
+    with pytest.raises(RuntimeError, match="pgvector, pgvector_bm25"):
         backend.retriever_backend()
 
 
-def test_default_backend_is_faiss(monkeypatch):
+def test_default_backend_is_pgvector_bm25(monkeypatch):
     monkeypatch.delenv("RETRIEVER_BACKEND", raising=False)
-    assert backend.retriever_backend() == "faiss"
+    assert backend.retriever_backend() == "pgvector_bm25"
+
+
+def test_the_removed_faiss_backend_is_refused(monkeypatch):
+    monkeypatch.setenv("RETRIEVER_BACKEND", "faiss")
+    with pytest.raises(RuntimeError, match="must be one of"):
+        backend.retriever_backend()
 
 
 def test_pgvector_needs_a_database_or_rest_credentials(monkeypatch):

@@ -3,8 +3,7 @@
 All the searching happens in the hybrid_search() SQL function
 (sql/004_rag_store.sql); this module embeds the question, builds the
 full-text query (keyword.full_text_query) and turns the rows into
-Documents. Nothing is loaded into the app's memory, unlike the FAISS/BM25
-backend, and newly ingested collections are searchable immediately.
+Documents. Nothing but a compact BM25 index (pgvector_bm25) is held in memory, and newly ingested collections are searchable immediately.
 
 Two ways to reach the function, with identical results:
 - SqlTransport: the backend's own Postgres connection (DATABASE_URL), used on Render
@@ -323,12 +322,12 @@ class PgvectorBm25Retriever:
 
     BM25 is built at startup from the passage text in rag_chunks, streamed
     from the database, into a SparseBm25 (sparse_bm25.py: the same scores and
-    query rules as the FAISS backend's keyword search in about 10 MB, holding
+    query rules as the old FAISS backend's keyword search in about 10 MB, holding
     chunk ids only). Postgres full-text ranking chose noticeably worse
-    keyword matches: on the 30-question eval it was worse than FAISS on 9
-    questions, this backend on none (eval/retrieval_comparison.json). The
-    store holds exactly the FAISS passages (scripts/ingest.py), so without
-    the cutoff the two backends return the same sources. Each question makes
+    keyword matches: on the 30-question eval it was worse than the old FAISS backend on 9
+    questions, this backend on none. The store holds the same passages FAISS
+    did (scripts/ingest.py), so without the cutoff the two returned the same
+    sources. Each question makes
     one database call (match_chunks): the semantic top-k plus the BM25 hits'
     text, metadata and similarity, used to drop keyword-only hits that
     aren't about the question.

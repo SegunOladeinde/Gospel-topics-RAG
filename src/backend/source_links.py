@@ -101,7 +101,7 @@ def source_link_for(source_id: str, title: str | None = None, url: str | None = 
 
     The pgvector store keeps each page's title ("Aaron, Descendants of") and
     canonical URL (after redirects), so links read and resolve correctly;
-    the FAISS index only has ids, which fall back to source_link().
+    without them (an id only) it falls back to source_link().
     """
     fallback = source_link(source_id)
     collection, _, slug = source_id.partition("/")

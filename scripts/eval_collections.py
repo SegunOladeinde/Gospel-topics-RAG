@@ -3,7 +3,7 @@
 Retrieval: every question with a "relevant" list is searched with the app's
 pgvector_bm25 retriever, built by main.build_pgvector_bm25 (grouped when
 data/collections.yaml has study collections). Routed queries and their embeddings are cached
-in eval/retrieval_inputs.json (shared with eval_retrieval.py), so a run
+in eval/retrieval_inputs.json (eval_inputs.py), so a run
 before ingesting and one after search exactly the same inputs. Sources are
 scored two ways:
   strict  against "relevant" only (the patterns written before the new
@@ -72,7 +72,7 @@ from src.backend.retrieval.pgvector import GroupedRetriever, SqlTransport
 from src.backend.source_links import source_link, source_link_for
 
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
-from eval_retrieval import CachedEmbeddings, prepare_inputs
+from eval_inputs import CachedEmbeddings, prepare_inputs
 
 QUESTIONS = PROJECT_ROOT / "tests" / "eval" / "questions.json"
 # A scripture reference in an answer: "Alma 32:21", "D&C 121", "1 Nephi 4:10-18".
