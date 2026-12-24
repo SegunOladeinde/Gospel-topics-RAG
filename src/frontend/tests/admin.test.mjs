@@ -7,6 +7,8 @@ import { describe, it } from "node:test";
 import {
   GUEST,
   buildBackendHeaders,
+  clientIp,
+  constantTimeEqual,
   callerFor,
   isAdminUser,
   parseAdminEmails,
@@ -168,5 +170,44 @@ describe("buildBackendHeaders", () => {
       buildBackendHeaders(new Headers(), { apiKey: "k", userId: null, isAdmin: false })["X-Forwarded-For"],
       "unknown-ip"
     );
+  });
+});
+
+describe("mirror client IP", () => {
+  const SECRET = "test-mirror-secret-0123456789abcdef";
+  const fromMirror = (extra = {}) =>
+    new Headers({
+      "x-forwarded-for": "172.70.1.1",
+      "x-mirror-client-ip": "102.89.4.20",
+      "x-mirror-secret": SECRET,
+      ...extra,
+    });
+  const options = { apiKey: "k", userId: null, isAdmin: false, mirrorSecret: SECRET };
+
+  it("uses the visitor's real IP when the mirror secret matches", () => {
+    assert.equal(buildBackendHeaders(fromMirror(), options)["X-Forwarded-For"], "102.89.4.20");
+  });
+
+  it("ignores a spoofed client IP sent without the secret", () => {
+    const headers = new Headers({ "x-forwarded-for": "203.0.113.7", "x-mirror-client-ip": "198.51.100.9" });
+    assert.equal(buildBackendHeaders(headers, options)["X-Forwarded-For"], "203.0.113.7");
+  });
+
+  it("ignores a client IP sent with the wrong secret", () => {
+    const headers = fromMirror({ "x-mirror-secret": SECRET.slice(0, -1) + "x" });
+    assert.equal(buildBackendHeaders(headers, options)["X-Forwarded-For"], "172.70.1.1");
+    assert.equal(clientIp(fromMirror({ "x-mirror-secret": SECRET + "extra" }), SECRET), "172.70.1.1");
+  });
+
+  it("ignores the mirror headers when no secret is configured", () => {
+    assert.equal(clientIp(fromMirror(), undefined), "172.70.1.1");
+    assert.equal(clientIp(fromMirror({ "x-mirror-secret": "" }), ""), "172.70.1.1");
+  });
+
+  it("compares secrets exactly", () => {
+    assert.equal(constantTimeEqual("abc", "abc"), true);
+    assert.equal(constantTimeEqual("abc", "abd"), false);
+    assert.equal(constantTimeEqual("abc", "abcd"), false);
+    assert.equal(constantTimeEqual("", "a"), false);
   });
 });

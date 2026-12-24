@@ -64,20 +64,47 @@ export function callerFor(
   };
 }
 
+// Compares two strings in time that doesn't depend on where they differ, so
+// the mirror secret can't be guessed a character at a time.
+export function constantTimeEqual(a: string, b: string): boolean {
+  const length = Math.max(a.length, b.length);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < length; i++) {
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return diff === 0;
+}
+
+// The visitor's IP. Through the Cloudflare mirror, Vercel only sees
+// Cloudflare's address, so the mirror sends the real one as
+// X-Mirror-Client-IP with X-Mirror-Secret. That header is trusted only when
+// the secret matches MIRROR_SHARED_SECRET; anyone else's copy is ignored.
+export function clientIp(incoming: Headers, mirrorSecret?: string | null): string {
+  const mirrored = incoming.get("x-mirror-client-ip")?.trim();
+  const sent = incoming.get("x-mirror-secret");
+  if (mirrorSecret && mirrored && sent && constantTimeEqual(sent, mirrorSecret)) return mirrored;
+  return incoming.get("x-forwarded-for") || incoming.get("x-real-ip") || "unknown-ip";
+}
+
 // Headers for the FastAPI backend, built from scratch. Only the client IP is
 // taken from the incoming request; any X-User-Id, X-User-Role,
 // X-User-Email-Sha256 or X-API-Key the browser sent is dropped. The backend
 // trusts these only because they come with the shared API key.
 export function buildBackendHeaders(
   incoming: Headers,
-  options: { apiKey: string; userId: string | null; isAdmin: boolean; emailSha256?: string | null }
+  options: {
+    apiKey: string;
+    userId: string | null;
+    isAdmin: boolean;
+    emailSha256?: string | null;
+    mirrorSecret?: string | null;
+  }
 ): Record<string, string> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     "X-API-Key": options.apiKey,
     "X-User-Id": options.userId || "",
-    "X-Forwarded-For":
-      incoming.get("x-forwarded-for") || incoming.get("x-real-ip") || "unknown-ip",
+    "X-Forwarded-For": clientIp(incoming, options.mirrorSecret),
   };
   if (options.isAdmin && options.userId) {
     headers["X-User-Role"] = "admin";
