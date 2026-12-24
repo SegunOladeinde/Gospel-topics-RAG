@@ -89,6 +89,7 @@ export async function proxyToBackend(
           userId,
           isAdmin,
           emailSha256,
+          mirrorSecret: process.env.MIRROR_SHARED_SECRET,
         }),
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: controller.signal,

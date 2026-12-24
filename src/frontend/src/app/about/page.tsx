@@ -4,6 +4,8 @@ import { APP_NAME, NOT_OFFICIAL } from "@/lib/brand";
 
 export const metadata: Metadata = { title: `About · ${APP_NAME}` };
 
+const MIRROR_URL = "https://gospel-study-companion.pages.dev";
+
 const SOURCES = [
     ["Bible Dictionary", "https://www.churchofjesuschrist.org/study/scriptures/bd?lang=eng"],
     ["Topical Guide", "https://www.churchofjesuschrist.org/study/scriptures/tg?lang=eng"],
@@ -42,6 +44,18 @@ export default function AboutPage() {
                 The passages belong to The Church of Jesus Christ of Latter-day Saints and come from churchofjesuschrist.org.
                 This app shows short excerpts for personal study and always links to the original page. {NOT_OFFICIAL} It
                 isn&apos;t endorsed or reviewed by the Church, and it doesn&apos;t speak for it.
+            </p>
+
+            <h2>Where to find it</h2>
+            <p>
+                Open the app at <a href={MIRROR_URL}>gospel-study-companion.pages.dev</a>. If that address doesn&apos;t
+                load on your network, try{" "}
+                {/* Written so the Cloudflare mirror, which rewrites the Vercel address
+                    to its own, leaves this one alone: the browser decodes %2E to "." */}
+                <a href="https://gospel-topics-rag.vercel%2Eapp">
+                    gospel-topics-rag<wbr />.vercel.app
+                </a>
+                .
             </p>
 
             <h2>Limits</h2>
