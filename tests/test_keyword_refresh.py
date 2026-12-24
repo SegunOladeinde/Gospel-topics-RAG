@@ -242,7 +242,7 @@ def test_reindex_needs_the_api_key_and_an_admin(client):
 def test_reindex_is_refused_for_backends_without_a_memory_index(client):
     response = client.post("/admin/reindex", headers=ADMIN)
     assert response.status_code == 409
-    assert "faiss" in response.json()["detail"]
+    assert "has no in-memory keyword index" in response.json()["detail"]
 
 
 def test_reindex_starts_a_background_rebuild(client, monkeypatch):
@@ -299,7 +299,7 @@ def test_release_memory_is_safe_everywhere():
     release_memory()  # malloc_trim on Linux, just gc elsewhere
 
 
-def test_pgvector_backends_do_not_import_faiss():
+def test_the_backend_does_not_import_faiss_or_rank_bm25():
     import subprocess
     import sys
 

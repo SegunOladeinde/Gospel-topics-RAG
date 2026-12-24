@@ -35,7 +35,7 @@ def test_health_without_database(client, monkeypatch):
         "indexes_loaded": True,
         "db": "disabled",
         # The test stub retriever has no real chunk count.
-        "retriever": {"backend": "faiss", "chunks": None},
+        "retriever": {"backend": "pgvector_bm25", "chunks": None},
         "memory_mb": 123.4,
     }
 

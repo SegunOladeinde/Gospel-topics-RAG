@@ -127,7 +127,7 @@ def test_parse_takes_the_real_title_and_url(tmp_path):
     doc = parse_document(cfg, "aaron-descendants-of", raw)
     assert doc.title == "Aaron, Descendants of"
     assert doc.url.endswith("/tg/aaron-descendants-of?lang=eng")
-    # The passages are cut from the raw text unchanged, like the FAISS index.
+    # The passages are cut from the raw text unchanged, like the old FAISS index.
     assert doc.text == raw.decode("utf-8")
 
 
@@ -298,7 +298,7 @@ def test_count_tokens_uses_the_tokenizer():
 
 
 def test_windows_line_endings_are_normalised_like_read_text(tmp_path):
-    """The FAISS index was built from read_text (universal newlines); match it."""
+    """The old FAISS index was built from read_text (universal newlines); match it."""
     cfg = collection(tmp_path)
     unix = parse_document(cfg, "faith", b"Faith\nSource: https://www.churchofjesuschrist.org/x\n\nText.")
     windows = parse_document(cfg, "faith", b"Faith\r\nSource: https://www.churchofjesuschrist.org/x\r\n\r\nText.")

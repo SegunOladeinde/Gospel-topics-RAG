@@ -1,5 +1,5 @@
 """SparseBm25 must score exactly like rank_bm25's BM25Okapi (and so rank like
-KeywordSearch, which the FAISS backend uses) while holding only arrays."""
+KeywordSearch, the reference scorer) while holding only arrays."""
 
 import random
 
@@ -79,22 +79,3 @@ def test_holds_only_arrays_and_returns_chunk_ids():
 def test_empty_store():
     index = SparseBm25.build(iter(()))
     assert index.size == 0 and index.search_ids("faith") == []
-
-
-def test_real_store_matches_keyword_search():
-    """All stored passages, if the local FAISS index files are present."""
-    from pathlib import Path
-
-    index_dir = Path(__file__).resolve().parent.parent / "data" / "index"
-    if not (index_dir / "index.faiss").exists():
-        pytest.skip("data/index not present")
-    from src.backend.retrieval.index_files import load_vector_index
-
-    _, docs = load_vector_index(index_dir)
-    texts = [d.page_content for d in docs]
-    options = {"drop_phrases": collection_phrases(), "drop_words": GENERIC_VERBS}
-    keyed = [Document(page_content=t, metadata={"chunk_id": i}) for i, t in enumerate(texts)]
-    reference = KeywordSearch(BM25Okapi([t.split() for t in texts]), keyed, k=4, **options)
-    index = SparseBm25.build(enumerate(texts), k=4, **options)
-    for question in QUESTIONS + ["Who was Moroni?", "Why ten percent?", "What happens after we die?"]:
-        assert index.search_ids(question) == [d.metadata["chunk_id"] for d in reference.search(question)], question

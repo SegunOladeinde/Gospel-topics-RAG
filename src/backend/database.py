@@ -231,8 +231,8 @@ def apply_rag_schema(engine) -> bool:
     """Create the pgvector passage store (sql/004_rag_store.sql). Postgres only.
 
     The file is written to be re-run safely. Returns False (and logs) if it
-    can't be applied, e.g. pgvector isn't available: the FAISS backend doesn't
-    need it, so that mustn't stop the app.
+    can't be applied, e.g. pgvector isn't available; that mustn't stop the app
+    (the rate-limit and chat tables still work).
     """
     if engine.dialect.name != "postgresql":
         return False

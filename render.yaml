@@ -30,8 +30,6 @@ services:
         sync: false
       - key: ALLOWED_ORIGINS
         sync: false
-      - key: BM25_INDEX_SHA256
-        sync: false
       - key: RATE_LIMIT_FAIL_CLOSED
         sync: false
       # The app's own OpenAI budget (src/backend/budget.py); the defaults apply when unset.

@@ -68,37 +68,6 @@ def make_store(kind: str):
     sys.exit("Set DATABASE_URL, or SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, in .env")
 
 
-class KnownEmbeddings:
-    """Passage text -> embedding from the FAISS index (same model, same passages).
-
-    Kept as one float32 matrix plus a text -> row map: about 60 MB for 10,000
-    passages, where a dict of Python float lists took about 500 MB.
-    """
-
-    def __init__(self, texts: list[str], matrix):
-        self.rows = {text: i for i, text in enumerate(texts)}
-        self.matrix = matrix
-
-    def __len__(self) -> int:
-        return len(self.rows)
-
-    def __contains__(self, text: str) -> bool:
-        return text in self.rows
-
-    def __getitem__(self, text: str):
-        return self.matrix[self.rows[text]]
-
-    @classmethod
-    def load(cls) -> "KnownEmbeddings":
-        from src.backend.retrieval.index_files import load_vector_index
-
-        index_dir = PROJECT_ROOT / "data" / "index"
-        if not (index_dir / "index.faiss").exists():
-            return cls([], None)
-        index, docs = load_vector_index(index_dir)
-        return cls([doc.page_content for doc in docs], index.reconstruct_n(0, index.ntotal))
-
-
 def request_reindex(base_url: str) -> None:
     """Ask the backend to rebuild its keyword index (admin: APP_API_KEY + admin role)."""
     key = os.getenv("APP_API_KEY", "").strip()
@@ -156,14 +125,12 @@ def main() -> None:
     parser.add_argument("--collection", action="append", help="only this collection (repeatable)")
     parser.add_argument("--max-cost", type=float, default=1.0, help="refuse a real run estimated above this (USD)")
     parser.add_argument("--approve-cost", action="store_true", help="allow a real run above --max-cost")
-    parser.add_argument("--reuse-embeddings", action=argparse.BooleanOptionalAction, default=True,
-                        help="take embeddings for identical passages from data/index/ (default on)")
     parser.add_argument("--max-docs", type=int, default=None,
                         help="ingest at most this many new/changed documents per run (resume with the next run)")
     parser.add_argument("--store", choices=["auto", "rest", "sql"], default="auto",
                         help="auto = DATABASE_URL if set, else Supabase REST")
     parser.add_argument("--force", action="store_true",
-                        help="re-write unchanged pages too (embeddings are still reused)")
+                        help="re-write unchanged pages too")
     parser.add_argument("--batch-docs", type=int, default=100, help="pages per batch / transaction")
     parser.add_argument("--reindex", action=argparse.BooleanOptionalAction, default=True,
                         help="ask the backend to rebuild its keyword index afterwards (default on)")
@@ -181,11 +148,8 @@ def main() -> None:
     store_name, store = make_store(args.store)
     print(f"store: {store_name}; collections: {', '.join(c.name for c in config.collections)}")
 
-    known = KnownEmbeddings.load() if args.reuse_embeddings else KnownEmbeddings([], None)
-    if len(known):
-        print(f"reusing embeddings for {len(known):,} passages from data/index/")
     report = run_ingestion(config, documents, store, embed=None, dry_run=True,
-                           already_embedded=known.__contains__, max_documents=args.max_docs,
+                           max_documents=args.max_docs,
                            force=args.force, write_batch_docs=args.batch_docs)
     print(
         f"documents on disk: {report.documents_on_disk} | new {report.new}, changed {report.changed}, "
@@ -213,16 +177,11 @@ def main() -> None:
     embeddings = costs.TrackedEmbeddings(OpenAIEmbeddings(model=config.embedding_model, max_retries=2),
                                          config.embedding_model)
 
-    def embed(texts: list[str]) -> list[list[float]]:
-        missing = [t for t in texts if t not in known]
-        fresh = dict(zip(missing, embeddings.embed_documents(missing))) if missing else {}
-        return [known[t] if t in known else fresh[t] for t in texts]
-
     with httpx.Client(follow_redirects=True, timeout=20, headers={"User-Agent": "gospel-topics-rag ingest"}) as client:
         resolver = RedirectResolver(client)
         started = time.monotonic()
-        report = run_ingestion(config, documents, store, embed=embed, dry_run=False,
-                               resolve_url=resolver, already_embedded=known.__contains__,
+        report = run_ingestion(config, documents, store, embed=embeddings.embed_documents, dry_run=False,
+                               resolve_url=resolver,
                                max_documents=args.max_docs, force=args.force, write_batch_docs=args.batch_docs)
     costs.flush()
     print({k: v for k, v in asdict(report).items()})

@@ -1,9 +1,8 @@
 """The one interface the answer pipeline uses to find passages.
 
-Everything in main.py talks to retrieval through Retriever. Today it's
-HybridRetriever over local FAISS + BM25 files (local_index.py); a Supabase
-pgvector + Postgres full-text implementation only has to provide the same
-two methods to drop in.
+Everything in main.py talks to retrieval through Retriever. The
+implementations are in pgvector.py; another backend only has to provide the
+same two methods to drop in.
 """
 
 from typing import Protocol, runtime_checkable

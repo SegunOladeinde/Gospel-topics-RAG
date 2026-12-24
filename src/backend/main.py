@@ -2,10 +2,10 @@
 
 WHAT THIS FILE DOES, IN PLAIN ENGLISH
 --------------------------------------
-1.  When the server starts, it loads two pre-built search indexes from disk
-    into memory: a FAISS index (good at "meaning" / semantic search) and a
-    BM25 index (good at exact keyword matching). Both were built ahead of
-    time by ``scripts/ingest.py`` from the scraped .txt files in ``data/raw/``.
+1.  When the server starts, it sets up passage search over the passages
+    stored in Supabase Postgres (put there by ``scripts/ingest.py`` from the
+    scraped .txt files in ``data/raw/``): semantic search with pgvector, plus
+    a BM25 keyword index built in memory from the stored passages.
 2.  It exposes one endpoint, ``POST /api/v1/query``, that the Next.js
     frontend calls with a user's question.
 3.  For every question, it searches both indexes, merges the results, and
@@ -18,7 +18,7 @@ WHAT THIS FILE DOES, IN PLAIN ENGLISH
 
 WHY INDEXES ARE LOADED ONCE AT STARTUP (NOT PER REQUEST)
 ----------------------------------------------------------
-Loading a FAISS index and unpickling a BM25 index from disk is relatively
+Building the BM25 keyword index from every stored passage is relatively
 slow. If we did that inside the ``/query`` endpoint, every single request
 would pay that cost, which would make the API feel sluggish. Instead we use
 FastAPI's "lifespan" feature (see ``lifespan()`` below) to load everything
@@ -171,10 +171,8 @@ from pydantic import BaseModel, Field, model_validator
 # We walk up three levels (backend -> src -> project root) so this code
 # works no matter what directory you happen to run ``uvicorn`` from.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
-INDEX_DIR = PROJECT_ROOT / "data" / "index"
-BM25_INDEX_PATH = INDEX_DIR / "bm25.pkl"
 
-# Must match the embedding model used to build the FAISS index in
+# Must match the embedding model the stored passages were embedded with in
 # scripts/ingest.py. If these ever drift apart, similarity search silently
 # produces bad results (the query vector and the stored vectors would be in
 # different "spaces").
@@ -352,58 +350,10 @@ class ContentSizeLimitMiddleware(BaseHTTPMiddleware):
         return await call_next(request)
 
 
-# ---------------------------------------------------------------------------
-# BM25 index integrity check (Issue #1)
-# ---------------------------------------------------------------------------
-def _verify_bm25_hash(path: Path) -> None:
-    """SHA-256 integrity check before unpickling the BM25 index.
-
-    If the ``BM25_INDEX_SHA256`` environment variable is set (in .env locally,
-    or in the Render dashboard), compute the file's digest and
-    compare with ``hmac.compare_digest`` (constant-time, no timing oracle).
-    A mismatch aborts startup immediately.  If the variable is unset, a
-    warning is logged and loading proceeds.
-
-    To get the hash after building the index::
-
-        python -c \
-          "import hashlib; \
-           print(hashlib.sha256(open('data/index/bm25.pkl','rb').read()).hexdigest())"
-    """
-    expected = os.getenv("BM25_INDEX_SHA256", "").strip().lower()
-    if not expected:
-        logger.warning(
-            "BM25_INDEX_SHA256 environment variable is not set -- skipping the "
-            "integrity check. Set it to the SHA-256 hex digest of "
-            "data/index/bm25.pkl for tamper detection in production."
-        )
-        return
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(65_536), b""):
-            h.update(block)
-    actual = h.hexdigest()
-    if not hmac.compare_digest(actual, expected):
-        raise RuntimeError(
-            "BM25 index integrity check FAILED: data/index/bm25.pkl does not "
-            "match BM25_INDEX_SHA256.\n"
-            f"  Expected (BM25_INDEX_SHA256): {expected[:12]}...\n"
-            f"  Actual (file on disk):        {actual[:12]}...\n"
-            "If you rebuilt the index on purpose, set the BM25_INDEX_SHA256 "
-            "environment variable (Render dashboard -> Environment, or .env "
-            "locally) to the new full digest, printed by:\n"
-            "  uv run python -c \"import hashlib; print(hashlib.sha256("
-            "open('data/index/bm25.pkl','rb').read()).hexdigest())\"\n"
-            "If you didn't rebuild it, the file may have been tampered with: "
-            "don't start the app until it's restored from git."
-        )
-    logger.info("BM25 index integrity check passed.")
-
-
-RETRIEVER_BACKENDS = ("faiss", "pgvector", "pgvector_bm25")
+RETRIEVER_BACKENDS = ("pgvector", "pgvector_bm25")
 
 # pgvector_bm25: keyword-only hits less similar than this to the question are
-# dropped. Chosen on the 30-question eval (scripts/eval_retrieval.py): 0.30
+# dropped. Chosen on the 30-question retrieval eval (the FAISS comparison): 0.30
 # removed an off-topic source without losing a relevant one; 0.35 and up
 # started dropping relevant pages.
 PGVECTOR_BM25_MIN_SIMILARITY = 0.30
@@ -466,7 +416,7 @@ def build_pgvector_bm25(
     Its BM25 query also drops collection names ("what does the Bible
     Dictionary say about grace") and generic verbs ("increase"): they say
     where to look or how, not what about. Checked on the 30-question eval
-    (scripts/eval_retrieval.py): no question worse.
+    (the FAISS comparison): no question worse.
     """
     def make(collections):
         return PgvectorBm25Retriever(
@@ -502,7 +452,7 @@ def keyword_drop_phrases() -> tuple[str, ...]:
 
 
 def retriever_backend() -> str:
-    backend = os.getenv("RETRIEVER_BACKEND", "faiss").strip().lower() or "faiss"
+    backend = os.getenv("RETRIEVER_BACKEND", "pgvector_bm25").strip().lower() or "pgvector_bm25"
     if backend not in RETRIEVER_BACKENDS:
         raise RuntimeError(f"RETRIEVER_BACKEND must be one of {', '.join(RETRIEVER_BACKENDS)}, not {backend!r}")
     return backend
@@ -511,16 +461,15 @@ def retriever_backend() -> str:
 def load_retriever(session_factory=None) -> Retriever:
     """Set up passage search for RETRIEVER_BACKEND (see src/backend/retrieval).
 
-    faiss (default): semantic search over the FAISS file plus BM25 keyword
-    search, both loaded into memory from data/index/.
-    pgvector: the same two searches inside Supabase Postgres (hybrid_search()),
+    pgvector_bm25 (default, production): semantic search in Supabase plus
+    BM25 built in memory from the stored passages at startup (about 6 MB of
+    chunk ids). Matched the old FAISS backend on every eval question;
+    Postgres full-text ranking didn't.
+    pgvector: semantic and keyword search inside Supabase Postgres (hybrid_search()),
     over the backend's database connection, or Supabase's REST API with
     SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY when there's no DATABASE_URL.
     Nothing is loaded into memory, and newly ingested collections are
     searchable without a redeploy.
-    pgvector_bm25: semantic search in Supabase plus BM25 built in memory from
-    the stored passages at startup (about 30 MB). Matched FAISS on every
-    eval question; Postgres full-text ranking didn't.
 
     The embeddings client is created once here and reused for every question
     (it keeps its HTTP connection pool).
@@ -528,40 +477,27 @@ def load_retriever(session_factory=None) -> Retriever:
     # Every question's embedding is logged to the AI budget (costs.py).
     embeddings = TrackedEmbeddings(OpenAIEmbeddings(model=EMBEDDING_MODEL, timeout=10.0), EMBEDDING_MODEL)
     backend = retriever_backend()
-    if backend in ("pgvector", "pgvector_bm25"):
-        if session_factory is not None:
-            transport = SqlTransport(session_factory)
-        elif os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
-            transport = RestTransport(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
-        else:
-            raise RuntimeError(
-                f"RETRIEVER_BACKEND={backend} needs DATABASE_URL (or SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)."
-            )
-        if backend == "pgvector_bm25":
-            retriever = build_pgvector_bm25(transport, embeddings)
-        else:
-            retriever = PgvectorRetriever(transport, embeddings, k=CHUNKS_PER_RETRIEVER)
-        if not retriever.chunk_counts()["vector"]:
-            logger.error("The pgvector store is empty: run scripts/ingest.py. Every question will find nothing.")
-        return retriever
-
-    if not INDEX_DIR.exists():
+    if session_factory is not None:
+        transport = SqlTransport(session_factory)
+    elif os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
+        transport = RestTransport(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
+    else:
         raise RuntimeError(
-            f"Index directory not found at {INDEX_DIR}. "
-            "Run `uv run scripts/build_local_index.py` first to build the indexes."
+            f"RETRIEVER_BACKEND={backend} needs DATABASE_URL (or SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)."
         )
-    _verify_bm25_hash(BM25_INDEX_PATH)
-    # Imported here so the pgvector backends never load faiss.
-    from src.backend.retrieval.local_index import load_local_retriever
-
-    return load_local_retriever(INDEX_DIR, embeddings, k=CHUNKS_PER_RETRIEVER)
+    if backend == "pgvector_bm25":
+        retriever = build_pgvector_bm25(transport, embeddings)
+    else:
+        retriever = PgvectorRetriever(transport, embeddings, k=CHUNKS_PER_RETRIEVER)
+    if not retriever.chunk_counts()["vector"]:
+        logger.error("The pgvector store is empty: run scripts/ingest.py. Every question will find nothing.")
+    return retriever
 
 
 REQUIRED_ENV_VARS = ("OPENAI_API_KEY", "APP_API_KEY")
 OPTIONAL_ENV_VARS = (
     "DATABASE_URL",
     "ALLOWED_ORIGINS",
-    "BM25_INDEX_SHA256",
     "RATE_LIMIT_FAIL_CLOSED",
     "RETRIEVER_BACKEND",
     "BM25_REFRESH_SECONDS",
@@ -1105,7 +1041,7 @@ def collect_unique_sources(documents: list[Document]) -> list[str]:
 
 def collect_unique_links(documents: list[Document]) -> list[SourceLink]:
     """One link per source, in order, using the page's real title and URL when
-    the retriever provides them (pgvector) and the id otherwise (FAISS)."""
+    the retriever provides them, and the id otherwise."""
     links: dict[str, SourceLink] = {}
     for document in documents:
         source_id = describe_source(document)

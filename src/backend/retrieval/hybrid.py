@@ -1,4 +1,4 @@
-"""Combine semantic and keyword search with weighted reciprocal rank fusion.
+"""Weighted reciprocal rank fusion of semantic and keyword search results.
 
 Each passage scores sum(weight / (rank + c)) over the lists it appears in,
 deduplicated by its text, highest first. This is exactly what LangChain's
@@ -6,19 +6,9 @@ EnsembleRetriever did (same formula, c=60, same tie-breaking), so swapping
 it out didn't change which sources come back.
 """
 
-import asyncio
 from collections import defaultdict
-from typing import Protocol
 
 from langchain_core.documents import Document
-
-from src.backend.retrieval.references import rank_by_reference
-
-
-class _Search(Protocol):
-    size: int
-
-    async def ainvoke(self, query: str) -> list[Document]: ...
 
 
 def reciprocal_rank_fusion(
@@ -35,22 +25,3 @@ def reciprocal_rank_fusion(
     # sorted() is stable: equal scores keep first-seen order.
     return sorted(unique.values(), key=lambda doc: scores[doc.page_content], reverse=True)
 
-
-class HybridRetriever:
-    """Runs semantic and keyword search together and fuses the rankings."""
-
-    name = "faiss"
-
-    def __init__(self, vector: _Search, keyword: _Search, weights: tuple[float, float] = (0.5, 0.5), c: int = 60):
-        self.vector = vector
-        self.keyword = keyword
-        self.weights = list(weights)
-        self.c = c
-
-    async def ainvoke(self, query: str) -> list[Document]:
-        vector_docs, keyword_docs = await asyncio.gather(self.vector.ainvoke(query), self.keyword.ainvoke(query))
-        fused = reciprocal_rank_fusion([vector_docs, keyword_docs], self.weights, self.c)
-        return rank_by_reference(query, fused)
-
-    def chunk_counts(self) -> dict[str, int]:
-        return {"vector": self.vector.size, "keyword": self.keyword.size}
