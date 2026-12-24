@@ -2,7 +2,7 @@
 
 The site doesn't 404 on an unknown slug: it redirects to the collection's
 index page (e.g. /study/scriptures/tg?lang=eng). So for every unique source id
-in the BM25 index we build its URL with src/backend/source_links.py, follow
+of the reference collections (one per file in data/raw/) we build its URL with src/backend/source_links.py, follow
 redirects, and sort the result into:
 
     ok       landed on the page itself
@@ -11,7 +11,7 @@ redirects, and sort the result into:
              renamed the topic); fine for users, listed for review
     other    an HTTP error, a timeout, or an id the helper can't link at all
 
-If data/raw/ is present, each URL is also compared with the "Source:" URL the
+Each URL is also compared with the "Source:" URL the
 scraper stored in that file.
 
 Usage:
@@ -32,8 +32,10 @@ import httpx
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.backend.main import BM25_INDEX_PATH, describe_source
-from src.backend.retrieval.index_files import load_keyword_index
+from langchain_core.documents import Document
+
+from src.backend.ingestion.config import load_config
+from src.backend.main import describe_source
 from src.backend.source_links import COLLECTIONS, source_link
 
 RAW_DIR = PROJECT_ROOT / "data" / "raw"
@@ -41,9 +43,16 @@ USER_AGENT = "gospel-topics-rag source link validator"
 
 
 def load_source_ids() -> list[str]:
-    """Every unique source id the API can return, i.e. one per indexed file."""
-    _, docs = load_keyword_index(BM25_INDEX_PATH)
-    return sorted({describe_source(document) for document in docs})
+    """Every unique source id of the page-per-file collections: one per raw
+    file. (Sectioned collections store each section's own URL instead.)"""
+    ids = set()
+    for collection in load_config().collections:
+        if collection.sections or not collection.raw_path.is_dir():
+            continue
+        for path in collection.raw_path.glob("*.txt"):
+            document = Document(page_content="", metadata={"source": collection.raw_path.name, "topic": path.stem})
+            ids.add(describe_source(document))
+    return sorted(ids)
 
 
 def stored_url(source_id: str) -> str | None:

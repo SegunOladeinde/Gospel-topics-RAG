@@ -2,12 +2,11 @@
 
 WHY THIS FILE EXISTS
 --------------------
-The FastAPI app uses a ``lifespan`` context manager that loads the real FAISS
-and BM25 indexes from ``data/index/`` at server startup.  That directory does
-not exist in CI (or any fresh clone), so ``TestClient(app)`` would immediately
-crash with::
+The FastAPI app uses a ``lifespan`` context manager that sets up passage
+search over the Supabase store at server startup. CI (or any fresh clone) has
+no database, so ``TestClient(app)`` would immediately crash with::
 
-    RuntimeError: Index directory not found at data/index
+    RuntimeError: RETRIEVER_BACKEND=pgvector_bm25 needs DATABASE_URL ...
 
 These session-scoped fixtures intercept the two expensive startup calls *before*
 ``TestClient`` triggers the lifespan, replacing them with lightweight stubs:
@@ -62,8 +61,8 @@ _REAL: dict = {}
 
 @pytest.fixture
 def real_startup(monkeypatch):
-    """Undo the session-wide stubs for one test: the real load_retriever (and
-    so the real data/index files) and the real ChatOpenAI class. Creating
+    """Undo the session-wide stubs for one test: the real load_retriever and
+    the real ChatOpenAI class. Creating
     either makes no network call; nothing here talks to OpenAI."""
     import src.backend.main as backend
 
@@ -83,7 +82,7 @@ def _patch_lifespan_dependencies():
     """
     import src.backend.main as backend
 
-    # Kept for tests/test_real_startup.py, which runs startup for real.
+    # Kept for the real_startup fixture (tests that run startup for real).
     _REAL["load_retriever"] = backend.load_retriever
     _REAL["ChatOpenAI"] = backend.ChatOpenAI
     with (

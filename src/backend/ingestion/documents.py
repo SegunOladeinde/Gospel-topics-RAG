@@ -11,8 +11,8 @@ from src.backend.ingestion.sections import BOOKS, parse_raw, section_url
 
 # Bump to force every document to re-ingest when chunking/content rules change.
 # 2: passages are cut from the raw file text unchanged (title and Source line
-# included), exactly like the FAISS index, so both backends search the same
-# passages and the FAISS embeddings can be reused.
+# included), exactly like the old FAISS index, so its embeddings could be
+# reused when the store was first filled.
 CONTENT_VERSION = 2
 
 
@@ -75,8 +75,8 @@ def document_sha256(config: CollectionConfig, raw: bytes) -> str:
 
 
 def parse_document(config: CollectionConfig, slug: str, raw: bytes) -> SourceDocument:
-    # Universal newlines, as Path.read_text does (the FAISS index was built
-    # from read_text, and some files have Windows line endings).
+    # Universal newlines, as Path.read_text does (the old FAISS index was
+    # built from read_text, and some files have Windows line endings).
     content = raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
     lines = content.splitlines()
     title = lines[0].strip() if config.title_source == "first_line" and lines and lines[0].strip() else ""
@@ -92,7 +92,7 @@ def parse_document(config: CollectionConfig, slug: str, raw: bytes) -> SourceDoc
         slug=slug,
         title=title,
         url=url,
-        # Unchanged raw text: the same passages as the FAISS index (see
+        # Unchanged raw text: the same passages as the old FAISS index (see
         # CONTENT_VERSION). The title is its first line anyway.
         text=content,
         sha256=document_sha256(config, raw),

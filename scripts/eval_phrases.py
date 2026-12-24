@@ -35,7 +35,7 @@ from src.backend.retrieval import keyword, phrases, references
 from src.backend.retrieval.pgvector import SqlTransport
 
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
-from eval_retrieval import CachedEmbeddings
+from eval_inputs import CachedEmbeddings
 
 QUESTIONS = [
     "Who was the brother of Jared?",

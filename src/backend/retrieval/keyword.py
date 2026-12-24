@@ -1,14 +1,13 @@
 """BM25 keyword search that ignores stopwords and returns only real matches.
 
-The BM25 index (data/index/bm25.pkl) was built with a plain str.split()
-tokenizer: no lowercasing, punctuation left attached, stopwords kept.
-Querying it the same way meant "What is baptism?" was searched as
+The passages are tokenised with a plain str.split(): no lowercasing, punctuation left attached, stopwords kept.
+Querying them the same way meant "What is baptism?" was searched as
 ["What", "is", "baptism?"], and chunks matching only "What is" (e.g.
 "Religion vs Violence", "Topical Guide: Mean") filled the remaining slots,
 because BM25 always returns k results. BM25Okapi's IDF floor even gives
 words like "the" a positive weight.
 
-So KeywordSearch changes only how the index is queried:
+So the query is built differently (query_tokens, used by SparseBm25):
 - stopwords and instruction words are dropped from the question;
 - each remaining word is looked up in the forms the corpus tokens actually
   take (faith, Faith, faith., faith, ...), since the corpus wasn't normalised;
@@ -30,7 +29,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from langchain_core.documents import Document
 
-if TYPE_CHECKING:  # only the FAISS backend builds one; don't import it otherwise
+if TYPE_CHECKING:  # rank_bm25 is a dev dependency: only tests build a KeywordSearch
     from rank_bm25 import BM25Okapi
 
 # Common English function words.
@@ -106,7 +105,10 @@ def query_tokens(question: str, extra_stopwords: frozenset[str] = frozenset()) -
 
 
 class KeywordSearch:
-    """Top-k BM25 matches on the question's content words (see module docstring)."""
+    """Top-k BM25 matches on the question's content words (see module docstring).
+
+    The reference scorer over a rank_bm25 BM25Okapi: the tests check that
+    SparseBm25, which production uses, ranks exactly like it."""
 
     def __init__(
         self,
@@ -117,7 +119,7 @@ class KeywordSearch:
         drop_words: frozenset[str] = frozenset(),
     ):
         """drop_phrases / drop_words: also left out of the query (see
-        remove_phrases); the FAISS backend uses neither, pgvector_bm25 drops
+        remove_phrases); pgvector_bm25 drops
         collection names and GENERIC_VERBS."""
         if len(docs) != vectorizer.corpus_size:
             raise ValueError(f"BM25 index has {vectorizer.corpus_size} documents but {len(docs)} passages")

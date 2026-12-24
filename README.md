@@ -112,7 +112,7 @@ Every OpenAI call is priced and logged. Before a question is answered, the day's
 - **Evals:**
   - `scripts/eval_collections.py` runs the 53 questions in `tests/eval/questions.json`. It checks retrieval relevance, faithfulness, verified references, declines and cost, and compares the result with the main branch.
   - `scripts/eval_phrases.py` shows passage search before and after a ranking change.
-  - Results are committed under `eval/`.
+  - Kept under `eval/`: the latest run ([quality_v3.json](eval/quality_v3.json)), a production-vs-branch comparison ([prod_vs_branch.md](eval/prod_vs_branch.md)) and a human review of answers ([human_review.md](eval/human_review.md)).
 - **Known issues:** [KNOWN_ISSUES.md](https://github.com/SegunOladeinde/Gospel-topics-RAG/blob/main/KNOWN_ISSUES.md). For example, "What did the brother of Jared see?" misses Ether 3:6, because the scripture text itself isn't ingested yet.
 
 ## Tech stack
@@ -149,3 +149,7 @@ cd src/frontend && npm run lint && npm test
 ```
 
 Create a `.env` in the repository root (never commit it). The environment variables for the backend and the frontend are listed in [docs/OPERATIONS.md](https://github.com/SegunOladeinde/Gospel-topics-RAG/blob/main/docs/OPERATIONS.md#backend-on-render), with database setup, ingestion and deployment.
+
+## License
+
+All rights reserved: the code is published for viewing and evaluation only, and Church content belongs to The Church of Jesus Christ of Latter-day Saints (see [LICENSE](LICENSE)).

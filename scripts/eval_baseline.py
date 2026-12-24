@@ -152,9 +152,9 @@ async def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("output", help="where to write the JSON results, e.g. eval/baseline_0.3.json")
     parser.add_argument("--runs", type=int, default=2, help="runs per question; timings use the median")
-    parser.add_argument("--backend", choices=["faiss", "pgvector"], default=None,
-                        help="retriever to evaluate (default: RETRIEVER_BACKEND, else faiss). pgvector "
-                             "uses DATABASE_URL, or the Supabase REST API when SUPABASE_URL and "
+    parser.add_argument("--backend", choices=["pgvector", "pgvector_bm25"], default=None,
+                        help="retriever to evaluate (default: RETRIEVER_BACKEND, else pgvector_bm25). "
+                             "Uses DATABASE_URL, or the Supabase REST API when SUPABASE_URL and "
                              "SUPABASE_SERVICE_ROLE_KEY are set and --store rest is given")
     parser.add_argument("--store", choices=["rest", "sql"], default="rest",
                         help="how a pgvector run reaches the database (default rest)")
@@ -163,7 +163,7 @@ async def main() -> None:
     if args.backend:
         os.environ["RETRIEVER_BACKEND"] = args.backend
     session_factory = None
-    if backend.retriever_backend() == "pgvector" and args.store == "sql":
+    if args.store == "sql":
         from src.backend.database import get_session_factory
 
         session_factory = get_session_factory()

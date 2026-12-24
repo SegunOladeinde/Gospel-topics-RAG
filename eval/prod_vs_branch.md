@@ -1,4 +1,4 @@
-# Production (main) vs branch, same judge (eval/branch_final.json)
+# Production (main) vs branch, same judge (from the branch_final run; its raw results aren't kept)
 
 | Question | Faithful claims prod → branch | Relevant chips prod → branch | Refs verified prod → branch | Hard (gpt-4o) prod → branch |
 |---|---|---|---|---|
